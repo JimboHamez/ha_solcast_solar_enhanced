@@ -1000,12 +1000,17 @@ Up to 1.14.0 (and the 1.15.0b1 and b2 betas), the history lived in one table. Fr
 
 ### Backfill irradiance
 
-`tools/backfill_irradiance.py` fills the `ghi`/`dni`/`dhi` columns on existing rows from Open-Meteo's free historical archive, so transposition-based tilt tuning is useful immediately instead of waiting months for fresh data to accumulate. Safe to re-run (fills only rows still missing irradiance). Needs only plain Python 3, but run it from a checkout of this repository: it reads the store through the integration's own storage module.
+`tools/backfill_irradiance.py` fills the `ghi`/`dni`/`dhi` columns on existing rows from Open-Meteo's free history, so transposition-based tilt tuning is useful immediately instead of waiting months for fresh data to accumulate. Safe to re-run (fills only rows still missing irradiance). Needs only plain Python 3, but run it from a checkout of this repository: it reads the store through the integration's own storage module.
 
 ```bash
 python tools/backfill_irradiance.py --sqlite config/solcast_solar_enhanced.db \
-    --lat -37.9046 --lon 145.0362
+    --lat -37.9046 --lon 145.0362 --weather
 ```
+
+- **`--source forecast`** (the default) reads the same 15-minute data the integration collects live, averaged the same way. **`--source archive`** reads ERA5 hourly reanalysis instead: it reaches further back but matched live values less closely (GHI error 87 W/m² against 54).
+- **`--weather`** also replaces cloud cover and temperature on the rows it fills. Use it only when Open-Meteo is your weather source. With an OpenWeatherMap key configured, leave it off: those values came from OpenWeatherMap.
+
+The integration also fills gaps itself. If an Open-Meteo request fails, the next successful one fills every daylight half-hour it missed in the last 48 hours. The tool is for anything older, or for an install that ran without Open-Meteo.
 
 ---
 

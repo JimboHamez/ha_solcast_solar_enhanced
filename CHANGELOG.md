@@ -5,6 +5,38 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.0b1.dev5] - 2026-11-21
+
+> Private test build, not published. Installs over 1.16.0b1.dev4 with nothing else to do. Gaps
+> recorded before it are filled automatically only within the last 48 hours; for older ones run
+> `tools/backfill_irradiance.py --weather` on a copy of the database.
+
+### Fixed
+
+- **A failed Open-Meteo request no longer stores the last reading as the current weather.** With no
+  OpenWeatherMap key, Open-Meteo is the cloud and temperature source, and a failed request left the
+  previous values in place. Every slot of an outage was then stored with them: a live store had
+  13–18 Nov 2026 at 96% cloud and 11.5 °C all day, when 18 Nov was mostly clear and reached 19 °C.
+  A failed request now reads as unknown, the same as a failed OpenWeatherMap fetch: the Weather
+  Temperature and Cloud Cover sensors go unavailable, and the slot is stored as 100% cloud so it
+  can never pass as clear.
+- **Half-hours missed while Open-Meteo was unreachable are now filled in.** Each request already
+  returns past data, so the next one that succeeds fills every daylight half-hour of the last 48
+  hours that was stored without irradiance, at no extra request. Cloud cover and temperature are
+  filled too when Open-Meteo is the weather source. A row that already has irradiance is never
+  touched. That live store had lost 128 daylight half-hours since June, 88 of them on 13–18 Nov.
+- **A request that times out is tried once more.** A timeout, a connection error or a server error
+  (5xx) is retried after 5 s. A 4xx reply is not, since it would fail the same way again.
+
+### Changed
+
+- **`tools/backfill_irradiance.py` reads the same 15-minute data the integration collects**
+  (`--source forecast`, the new default), averaged over each half-hour exactly as live. Against what
+  a live install stored, its GHI error was 54 W/m², against 87 W/m² for the ERA5 hourly archive the
+  tool used before, which is still available as `--source archive`. A new `--weather` flag also
+  replaces cloud cover and temperature on the rows it fills, for installs where Open-Meteo is the
+  weather source.
+
 ## [1.16.0b1.dev4] - 2026-11-12
 
 > Private test build, not published. Changes how the step counts are taken, where the per-slot work

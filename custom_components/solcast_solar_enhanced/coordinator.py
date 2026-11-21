@@ -116,6 +116,7 @@ from .const import (
     OFFMPP_MIN_RUN_S,
     OFFMPP_REF_MAX_AGE_S,
     OFFMPP_VOLTAGE_RATIO,
+    OPENMETEO_CATCHUP_S,
     PUSH_FACTOR_COUNT,
     SHADING_INTERVAL_HOURS,
     STEP_INPUT_CHECK_SLOTS,
@@ -1670,18 +1671,62 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # tile the period — so it matches pv_actual (also a half-hour average)
         # rather than a single point sample. Stored as-is; None on miss (fail-safe).
         if self._openmeteo:
-            fetched = await self._openmeteo.async_get_interval(period_epoch)
+            # Recent daylight slots whose own request failed ride on this one: the
+            # response already spans OPENMETEO_PAST_DAYS, so filling them costs nothing.
+            missed = await self._slots_missing_irradiance(period_epoch)
+            intervals = await self._openmeteo.async_get_intervals([period_epoch, *missed])
+            fetched = intervals[period_epoch]
             self._irradiance = {k: fetched.get(k) for k in ("ghi", "dni", "dhi")}
             # Open-Meteo also supplies cloud cover + temperature. Use it as the
             # weather source when OWM is not configured (the keyless default), so
             # tuning/dampening get clear-sky data without an API key. OWM, when
             # configured, keeps precedence (set just above) for back-compatibility.
-            if self._owm is None and fetched.get("clouds") is not None:
-                self._weather = {
-                    "temp": fetched.get("temp"),
-                    "clouds": int(fetched["clouds"]),
-                    "description": "open-meteo",
-                }
+            # A failed request reads as unknown, exactly as a failed OWM fetch does:
+            # keeping the last reading would store it as this slot's weather.
+            if self._owm is None:
+                self._weather = self._openmeteo_weather(fetched)
+            if missed:
+                await self._fill_missed_weather({e: intervals[e] for e in missed})
+
+    @staticmethod
+    def _openmeteo_weather(fetched: dict[str, Any]) -> dict[str, Any]:
+        """The ``_weather`` payload for an Open-Meteo interval; all unknown when the request failed."""
+        clouds, temp = fetched.get("clouds"), fetched.get("temp")
+        if clouds is None and temp is None:
+            return {"temp": None, "clouds": None, "description": "unavailable"}
+        return {
+            "temp": temp,
+            "clouds": int(clouds) if clouds is not None else None,
+            "description": "open-meteo",
+        }
+
+    async def _slots_missing_irradiance(self, period_epoch: int) -> list[int]:
+        """Stored daylight slots before this one, within reach of the response, with no irradiance."""
+        if not self._db or not self._opts.get(CONF_DB_ENABLED, DEFAULT_DB_ENABLED):
+            return []
+        return await self._db.async_get_slots_missing_irradiance(period_epoch - OPENMETEO_CATCHUP_S, period_epoch)
+
+    async def _fill_missed_weather(self, intervals: dict[int, dict[str, Any]]) -> None:
+        """Write a later response's values onto slots stored while Open-Meteo was failing.
+
+        Clouds and temperature go in only when Open-Meteo is the weather source: with
+        OWM configured they came from OWM and are not this response's to replace. A
+        slot the response still has no positive GHI for is left for a later cycle.
+        """
+        assert self._db is not None  # Only called with slots the store returned.
+        values: dict[int, dict[str, float | None]] = {}
+        for epoch, got in intervals.items():
+            ghi = got.get("ghi")
+            if ghi is None or ghi <= 0:
+                continue
+            row: dict[str, float | None] = {k: got.get(k) for k in ("ghi", "dni", "dhi")}
+            if self._owm is None:
+                weather = self._openmeteo_weather(got)
+                row["clouds"], row["temp"] = weather["clouds"], weather["temp"]
+            values[epoch] = row
+        filled = await self._db.async_fill_weather(values, None if self._owm else "open-meteo")
+        if filled:
+            _LOGGER.debug("Filled Open-Meteo weather on %d slot(s) stored while it was unavailable", filled)
 
     def _get_base_coordinator(self) -> Any | None:
         """The base's legacy in-memory forecast holder, or ``None``.

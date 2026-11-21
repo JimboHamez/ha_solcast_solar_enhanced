@@ -388,6 +388,15 @@ OWM_URL = "https://api.openweathermap.org/data/2.5/weather"
 # tolerates its ~5-day finalisation lag).
 OPENMETEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPENMETEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+# Days of past 15-minute data each live request carries. The series starts at 00:00
+# UTC that many days back, so it always reaches at least OPENMETEO_CATCHUP_S before
+# now: a slot whose own request failed is filled from a later cycle's response.
+OPENMETEO_PAST_DAYS = 2
+OPENMETEO_CATCHUP_S = 48 * 3600
+# A request that timed out, could not connect or got a 5xx is tried once more after
+# this pause (the 15 s request timeout is separate). A live store lost 128 daylight
+# slots this way between June and November 2026, at least one to a TimeoutError.
+OPENMETEO_RETRY_DELAY_S = 5.0
 
 # Repair-issue id raised when cloud-driven features (tuning/dampening) are enabled
 # but no OpenWeatherMap source is configured. Translation lives under `issues`.
