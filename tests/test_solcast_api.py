@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -261,3 +262,86 @@ async def test_openmeteo_archive_parses_series():
         "epoch": int(datetime(2024, 6, 1, 1, 0, tzinfo=timezone.utc).timestamp()),
         "ghi": 5.0, "dni": 3.0, "dhi": 2.0, "clouds": 90.0, "temp": 8.5,
     }
+
+
+async def test_openmeteo_intervals_reduce_several_slots_from_one_request():
+    """The catch-up rides on the live request: no second call for slots missed earlier."""
+    session = _FakeSession(_OM_FORECAST)
+    client = OpenMeteoClient(-37.9, 145.0, session=session)
+    got = await client.async_get_intervals([_NOON, _NOON - 1800, _NOON + 86400])
+    assert session.get_calls == 1
+    assert session.last_params["past_days"] == 2  # Reaches the catch-up window.
+    assert got[_NOON]["ghi"] == 675.0  # (650 + 700) / 2
+    assert got[_NOON - 1800]["ghi"] == 600.0  # Only the 11:30 sample tiles it: 11:15 is absent.
+    assert got[_NOON + 86400] == {"ghi": None, "dni": None, "dhi": None, "clouds": None, "temp": None}
+
+
+class _Flaky(_FakeSession):
+    """Fails the first ``fails`` requests with ``exc``, then answers."""
+
+    def __init__(self, payload, exc, fails=1):
+        super().__init__(payload)
+        self._exc, self._fails = exc, fails
+
+    def get(self, url, params=None, timeout=None):
+        self.get_calls += 1
+        self.last_params = params
+        if self.get_calls <= self._fails:
+            raise self._exc
+        return _FakeResponse(self._payload)
+
+
+def _http_error(status):
+    request = SimpleNamespace(real_url="https://api.open-meteo.com/v1/forecast")
+    return aiohttp.ClientResponseError(request_info=request, history=(), status=status)
+
+
+@pytest.fixture
+def no_retry_pause(monkeypatch):
+    monkeypatch.setattr("custom_components.solcast_solar_enhanced.solcast_api.OPENMETEO_RETRY_DELAY_S", 0.0)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [TimeoutError(), aiohttp.ServerDisconnectedError(), aiohttp.ClientConnectionError("reset"), _http_error(503)],
+    ids=["timeout", "disconnected", "connection", "http-503"],
+)
+async def test_openmeteo_retries_a_transient_failure_once(no_retry_pause, exc):
+    session = _Flaky(_OM_FORECAST, exc)
+    client = OpenMeteoClient(-37.9, 145.0, session=session)
+    got = await client.async_get_interval(_NOON)
+    assert session.get_calls == 2
+    assert got["ghi"] == 675.0
+
+
+@pytest.mark.parametrize("exc", [_http_error(400), _http_error(429), ValueError("bad json")], ids=["400", "429", "json"])
+async def test_openmeteo_does_not_retry_what_would_fail_again(no_retry_pause, exc, caplog):
+    session = _Flaky(_OM_FORECAST, exc)
+    client = OpenMeteoClient(-37.9, 145.0, session=session)
+    with caplog.at_level(logging.WARNING):
+        got = await client.async_get_interval(_NOON)
+    assert session.get_calls == 1
+    assert got["ghi"] is None
+    assert "Open-Meteo fetch failed" in caplog.text
+
+
+async def test_openmeteo_gives_up_after_one_retry(no_retry_pause, caplog):
+    session = _Flaky(_OM_FORECAST, TimeoutError(), fails=5)
+    client = OpenMeteoClient(-37.9, 145.0, session=session)
+    with caplog.at_level(logging.WARNING):
+        got = await client.async_get_intervals([_NOON, _NOON - 1800])
+    assert session.get_calls == 2
+    assert got[_NOON]["ghi"] is None and got[_NOON - 1800]["ghi"] is None
+    assert "Open-Meteo fetch failed: TimeoutError" in caplog.text
+
+
+async def test_openmeteo_retry_waits_before_trying_again(monkeypatch):
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr("custom_components.solcast_solar_enhanced.solcast_api.asyncio.sleep", fake_sleep)
+    session = _Flaky(_OM_FORECAST, TimeoutError())
+    await OpenMeteoClient(-37.9, 145.0, session=session).async_get_interval(_NOON)
+    assert waits == [5.0]

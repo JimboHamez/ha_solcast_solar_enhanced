@@ -1,7 +1,7 @@
 {
   "domain": "solcast_solar_enhanced",
   "name": "Solcast Solar Enhanced",
-  "after_dependencies": ["recorder"],
+  "after_dependencies": ["energy", "recorder"],
   "codeowners": ["@jimbohamez"],
   "config_flow": true,
   "dependencies": ["solcast_solar"],
@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/jimbohamez/ha_solcast_solar_enhanced/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.15.0"
+  "version": "1.16.0b1"
 }

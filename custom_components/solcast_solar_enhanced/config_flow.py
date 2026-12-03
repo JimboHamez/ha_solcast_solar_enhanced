@@ -49,6 +49,9 @@ from .const import (
     CONF_DB_ENABLED,
     CONF_DB_RETENTION_DAYS,
     CONF_EXPORT_LIMIT_KW,
+    CONF_GENERATION_POWER_SENSOR,
+    CONF_GRID_POWER_EXPORT_POSITIVE,
+    CONF_GRID_POWER_SENSOR,
     CONF_GRID_VOLTAGE_SENSOR,
     CONF_INVERTER_LIMITED_SENSOR,
     CONF_INVERTER_TEMP_SENSOR,
@@ -96,6 +99,7 @@ from .const import (
     SITE_TOPOLOGY_DIRECT,
     SITE_TOPOLOGY_SHARED_NO_DC,
 )
+from .input_suggest import async_suggest_inputs
 from .solcast_api import OWMAuthError, OWMClient, OWMConnectionError
 
 if TYPE_CHECKING:
@@ -349,11 +353,44 @@ def _build_site_schema(d: dict[str, Any], *, single_site: bool) -> vol.Schema:
         vol.Optional(
             CONF_INVERTER_LIMITED_SENSOR, description={"suggested_value": d.get(CONF_INVERTER_LIMITED_SENSOR)}
         ): _entity_selector("binary_sensor"),
+        # Optional export-hold inputs: live power, recorded as step counts only. Not
+        # filtered by device class, since bridged sensors (Node-RED, MQTT) often lack one;
+        # an energy counter is refused on submit instead (_power_input_errors).
+        vol.Optional(
+            CONF_GRID_POWER_SENSOR, description={"suggested_value": d.get(CONF_GRID_POWER_SENSOR)}
+        ): _entity_selector(),
+        vol.Required(
+            CONF_GRID_POWER_EXPORT_POSITIVE, default=bool(d.get(CONF_GRID_POWER_EXPORT_POSITIVE, False))
+        ): BooleanSelector(),
+        vol.Optional(
+            CONF_GENERATION_POWER_SENSOR, description={"suggested_value": d.get(CONF_GENERATION_POWER_SENSOR)}
+        ): _entity_selector(),
     }
     if single_site:
         for key in _FLAT_MPPT_KEYS:
             fields[vol.Optional(key, description={"suggested_value": d.get(key)})] = _entity_selector()
     return vol.Schema(fields)
+
+
+_POWER_INPUT_KEYS = (CONF_GRID_POWER_SENSOR, CONF_GENERATION_POWER_SENSOR)
+
+
+def _power_input_errors(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[str, str]:
+    """Refuse an energy counter where a live power reading is needed.
+
+    A counter is differenced over at least 300 s, far coarser than the 30 s windows
+    a generation step is judged on, so it could never count one. Judged on the unit
+    only: an entity without one (or not yet reporting) is let through, and the
+    runtime "updates too slowly" check covers what the unit cannot show.
+    """
+    errors: dict[str, str] = {}
+    for key in _POWER_INPUT_KEYS:
+        entity_id = user_input.get(key)
+        state = hass.states.get(entity_id) if entity_id else None
+        unit = str(state.attributes.get("unit_of_measurement") or "").strip().lower() if state else ""
+        if unit.endswith("wh"):
+            errors[key] = "power_sensor_required"
+    return errors
 
 
 def _apply_submission(target: dict[str, Any], user_input: dict[str, Any], schema: vol.Schema) -> None:
@@ -700,6 +737,11 @@ class SolcastEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialise the config flow with empty collected data."""
         self._data: dict[str, Any] = {}
+        # Pre-fills for empty fields on a first-time setup only. Kept apart from
+        # ``_data`` so a suggestion the user clears is not saved anyway: an empty
+        # optional field is absent from ``user_input``, and ``_data.update`` would
+        # otherwise keep the suggestion.
+        self._suggested: dict[str, Any] = {}
         self._discovered: list[DiscoveredSite] | None = None
         self._sites_mode: str | None = None
 
@@ -717,7 +759,14 @@ class SolcastEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return len(self._discovered) <= 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """Entry point — start the wizard at the Site & System step."""
+        """Entry point — start the wizard at the Site & System step.
+
+        Suggests inputs from the Energy dashboard and known integrations first, so
+        the empty fields arrive pre-filled. Reconfigure never does this: there an
+        empty field may be a deliberate choice.
+        """
+        if user_input is None and not self._suggested:
+            self._suggested = dict(await async_suggest_inputs(self.hass))
         return await self.async_step_site(user_input)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -749,11 +798,13 @@ class SolcastEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_site(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Step 1 — Site & System."""
-        schema = _build_site_schema(self._data, single_site=self._is_single_site())
+        schema = _build_site_schema({**self._suggested, **self._data}, single_site=self._is_single_site())
         if user_input is not None:
+            if errors := _power_input_errors(self.hass, user_input):
+                shown = _build_site_schema({**self._data, **user_input}, single_site=self._is_single_site())
+                return self.async_show_form(step_id="site", data_schema=shown, errors=errors)  # type: ignore[arg-type, unused-ignore]
             _apply_submission(self._data, user_input, schema)
             return await self.async_step_database()
-
         return self.async_show_form(step_id="site", data_schema=schema, errors={})  # type: ignore[arg-type, unused-ignore]
 
     async def async_step_database(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -838,7 +889,7 @@ class SolcastEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self._finish()
 
         existing = _groups_to_assignments(self._data.get(CONF_SITE_GROUPS))
-        existing = _seed_flat_mppt(discovered, existing, self._data)
+        existing = _seed_flat_mppt(discovered, existing, {**self._suggested, **self._data})
         mode = self._data.get(CONF_SITE_TOPOLOGY) or _infer_topology(self._data.get(CONF_SITE_GROUPS))
         return self._show_sites_form(discovered, existing, default_ac, mode)
 
@@ -879,9 +930,11 @@ class SolcastEnhancedOptionsFlow(config_entries.OptionsFlowWithReload):
         current = {**self.config_entry.data, **self.config_entry.options}
         schema = _build_site_schema(current, single_site=self._is_single_site())
         if user_input is not None:
+            if errors := _power_input_errors(self.hass, user_input):
+                shown = _build_site_schema({**current, **user_input}, single_site=self._is_single_site())
+                return self.async_show_form(step_id="site", data_schema=shown, errors=errors)  # type: ignore[arg-type, unused-ignore]
             _apply_submission(self._opts, user_input, schema)
             return await self.async_step_database()
-
         return self.async_show_form(step_id="site", data_schema=schema)  # type: ignore[arg-type, unused-ignore]
 
     async def async_step_database(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:

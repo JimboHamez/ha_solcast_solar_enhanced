@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from http import HTTPStatus
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
-from .const import OPENMETEO_ARCHIVE_URL, OPENMETEO_FORECAST_URL, OWM_URL
+from .const import OPENMETEO_ARCHIVE_URL, OPENMETEO_FORECAST_URL, OPENMETEO_PAST_DAYS, OPENMETEO_RETRY_DELAY_S, OWM_URL
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,38 +181,73 @@ class OpenMeteoClient:
         Whichever of the two samples are present within tolerance are averaged; a
         value is ``None`` when neither is (fail-safe).
         """
+        return (await self.async_get_intervals([period_end_epoch]))[period_end_epoch]
+
+    async def async_get_intervals(self, period_end_epochs: Sequence[int]) -> dict[int, dict[str, Any]]:
+        """Half-hour means for several periods, from one request.
+
+        The series covers ``OPENMETEO_PAST_DAYS`` back, so a slot whose own fetch failed
+        can be filled on a later cycle at no extra cost. Each period is reduced exactly
+        as :meth:`async_get_interval` describes. A failed request gives every period the
+        all-``None`` fail-safe; a period the series does not reach gets it alone.
+
+        Args:
+            period_end_epochs: Slot ends (UTC epoch seconds) to reduce.
+
+        Returns:
+            One dict per requested epoch, keyed by that epoch.
+        """
         params = {
             "latitude": self._lat,
             "longitude": self._lon,
             "minutely_15": ",".join(_OPENMETEO_VARS),
-            "past_days": 1,
+            "past_days": OPENMETEO_PAST_DAYS,
             "forecast_days": 1,
             "timezone": "UTC",
         }
         try:
-            data = await self._fetch(params)
+            data = await self._fetch_with_retry(params)
             series = data.get("minutely_15", {})
             times = series.get("time") or []
-            if not times:
-                return self._empty()
             epochs = [self._iso_to_epoch(t) for t in times]
-            # The two preceding-mean samples that tile the half-hour period.
-            idxs: list[int] = []
-            for target in (period_end_epoch - 900, period_end_epoch):
-                i = self._nearest_index(epochs, target)
-                if i is not None and i not in idxs:
-                    idxs.append(i)
-            if not idxs:
-                return self._empty()
-            out: dict[str, Any] = {}
-            for var, key in _OPENMETEO_VARS.items():
-                col = series.get(var, [None] * len(times))
-                vals = [v for v in (self._num(col[i]) for i in idxs) if v is not None]
-                out[key] = sum(vals) / len(vals) if vals else None
-            return out
+            return {e: self._interval_mean(series, epochs, e) for e in period_end_epochs}
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Open-Meteo fetch failed: %s: %s", type(exc).__name__, exc)
-            return self._empty()
+            return {e: self._empty() for e in period_end_epochs}
+
+    @classmethod
+    def _interval_mean(cls, series: dict[str, Any], epochs: list[int], period_end_epoch: int) -> dict[str, Any]:
+        """The half-hour mean of the two samples tiling the period, or the fail-safe."""
+        # The two preceding-mean samples that tile the half-hour period.
+        idxs: list[int] = []
+        for target in (period_end_epoch - 900, period_end_epoch):
+            i = cls._nearest_index(epochs, target)
+            if i is not None and i not in idxs:
+                idxs.append(i)
+        if not idxs:
+            return cls._empty()
+        out: dict[str, Any] = {}
+        for var, key in _OPENMETEO_VARS.items():
+            col = series.get(var, [None] * len(epochs))
+            vals = [v for v in (cls._num(col[i]) for i in idxs) if v is not None]
+            out[key] = sum(vals) / len(vals) if vals else None
+        return out
+
+    async def _fetch_with_retry(self, params: dict[str, Any]) -> dict[str, Any]:
+        """One forecast request, tried again once after a transient failure.
+
+        A timeout, a connection error or a 5xx reply is retried after
+        ``OPENMETEO_RETRY_DELAY_S``; anything else (a 4xx, bad JSON) fails at once,
+        because the same request a few seconds later would fail the same way.
+        """
+        try:
+            return await self._fetch(params)
+        except (TimeoutError, aiohttp.ClientConnectionError, aiohttp.ClientResponseError) as exc:
+            if isinstance(exc, aiohttp.ClientResponseError) and exc.status < HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise
+            _LOGGER.debug("Open-Meteo request failed (%s); retrying once", type(exc).__name__)
+        await asyncio.sleep(OPENMETEO_RETRY_DELAY_S)
+        return await self._fetch(params)
 
     async def async_get_archive(self, start_date: str, end_date: str) -> list[dict[str, Any]]:
         """Bulk hourly history (``YYYY-MM-DD`` bounds, inclusive, UTC).

@@ -269,6 +269,11 @@ V2_PROPERTY_COLUMNS: tuple[tuple[str, str, float, int], ...] = (
     ("vratio_p90", "REAL", UNKNOWN, 1000),
     ("sample_gap_s", "REAL", UNKNOWN, 100),
     ("gate_flags", "INTEGER", UNKNOWN, 1),
+    # Export-hold step counts (record-only). See step_measures.py and STEP_* in const.py.
+    ("gen_steps", "INTEGER", UNKNOWN, 1),
+    ("held_steps", "INTEGER", UNKNOWN, 1),
+    ("regulated_steps", "INTEGER", UNKNOWN, 1),
+    ("cut_steps", "INTEGER", UNKNOWN, 1),
 )
 # Everything that belongs to one array (site_id 0 is the property total).
 V2_SITE_COLUMNS: tuple[tuple[str, str, float, int], ...] = (
@@ -377,6 +382,11 @@ _LEGACY_EMPTY_ROW = (
 _LEGACY_KEPT_SLOTS = (
     f"SELECT period_end_epoch FROM solcast_data GROUP BY period_end_epoch HAVING SUM(NOT ({_LEGACY_EMPTY_ROW})) > 0"
 )
+# A row stored without irradiance: its Open-Meteo request failed (or Open-Meteo is off).
+# The same test reads in both schemas, since a scaled 0 is still 0.
+_NO_IRRADIANCE = "ghi = 0 AND dni = 0 AND dhi = 0"
+# The property-wide weather columns a later Open-Meteo response can fill on such a row.
+FILLABLE_WEATHER = ("ghi", "dni", "dhi", "clouds", "temp")
 # Days compared before the legacy table may be dropped.
 COMPACT_VERIFY_DAYS = 7
 # How long the pre-migration backup is kept once the store is compacted.
@@ -800,6 +810,81 @@ class SqliteStore:
             )
             self._site_ids[resource_id] = sid
         return sid
+
+    async def async_get_slots_missing_irradiance(self, since_epoch: int, before_epoch: int) -> list[int]:
+        """Daylight slots in ``[since_epoch, before_epoch)`` stored with no irradiance, oldest first.
+
+        A daylight row whose GHI, DNI and DHI are all 0 is one whose Open-Meteo request
+        failed: a real daylight reading is never 0 in all three.
+        """
+        if self._conn is None:
+            return []
+        return await self._hass.async_add_executor_job(self._slots_missing_irradiance, since_epoch, before_epoch)
+
+    def _slots_missing_irradiance(self, since_epoch: int, before_epoch: int) -> list[int]:
+        rows = self._query(
+            f"SELECT DISTINCT period_end_epoch FROM {self._source} WHERE period_end_epoch >= ? "
+            f"AND period_end_epoch < ? AND zenith < 90 AND {_NO_IRRADIANCE} ORDER BY period_end_epoch",
+            (since_epoch, before_epoch),
+        )
+        return [int(r["period_end_epoch"]) for r in rows]
+
+    async def async_fill_weather(
+        self, values: dict[int, dict[str, float | None]], description: str | None = None
+    ) -> int:
+        """Write late-arriving weather onto slots stored without irradiance. Returns slots changed.
+
+        A slot is updated only while its GHI, DNI and DHI all still read 0, so a slot
+        that already has irradiance is never touched and a repeat call is a no-op. Only
+        the ``FILLABLE_WEATHER`` keys present and not ``None`` are written, on every
+        schema the file holds; the legacy rows of every array get the same values, as
+        the live write gives them.
+
+        Args:
+            values: Per slot end (epoch), the values to write, in their original units.
+            description: The legacy ``description`` to store with clouds/temp, if any.
+        """
+        if self._conn is None or self._readonly or not values:
+            return 0
+        return await self._hass.async_add_executor_job(self._fill_weather, values, description)
+
+    def _fill_weather(self, values: dict[int, dict[str, float | None]], description: str | None) -> int:
+        assert self._conn is not None  # Narrowed by async_fill_weather's guard.
+        spec = {c[0]: c for c in V2_PROPERTY_COLUMNS}
+        changed = 0
+        try:
+            with self._lock:
+                for epoch, row in values.items():
+                    known = {k: float(v) for k in FILLABLE_WEATHER if (v := row.get(k)) is not None}
+                    if not known:
+                        continue
+                    filled = False
+                    if self._has_legacy:
+                        # As the live write stores them: whole-percent clouds (truncated), else 0.01.
+                        sets: dict[str, Any] = {k: int(v) if k == "clouds" else round(v, 2) for k, v in known.items()}
+                        if description is not None and ("clouds" in known or "temp" in known):
+                            sets["description"] = description
+                        cur = self._conn.execute(
+                            f"UPDATE solcast_data SET {', '.join(f'{k} = ?' for k in sets)} "
+                            f"WHERE period_end_epoch = ? AND {_NO_IRRADIANCE}",
+                            (*sets.values(), epoch),
+                        )
+                        filled = cur.rowcount > 0
+                    if self._has_v2:
+                        scaled = {k: to_stored(v, spec[k][2], spec[k][3]) for k, v in known.items()}
+                        cur = self._conn.execute(
+                            f"UPDATE slot_property SET {', '.join(f'{k} = ?' for k in scaled)} "
+                            f"WHERE period_end_epoch = ? AND {_NO_IRRADIANCE}",
+                            (*scaled.values(), epoch),
+                        )
+                        filled = cur.rowcount > 0
+                    changed += filled
+                self._conn.commit()
+            return changed
+        except Exception as exc:  # noqa: BLE001
+            self._conn.rollback()
+            _LOGGER.error("SQLite weather fill failed: %s", exc)
+            return 0
 
     # ------------------------------------------------------------------
     # Retention

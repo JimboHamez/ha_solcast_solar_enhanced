@@ -829,7 +829,9 @@ async def test_backfill_into_a_compacted_store_writes_scaled_irradiance(hass, tm
     hour = T0 - 3600
     series = [{"epoch": hour + 3600 * i, "ghi": 800.0, "dni": 790.26, "dhi": 70.04} for i in range(4)]
     monkeypatch.setattr(bf, "fetch_archive", lambda *a: series)
-    monkeypatch.setattr("sys.argv", ["backfill_irradiance", "--sqlite", path, "--lat", "-37.9", "--lon", "145.0"])
+    monkeypatch.setattr(
+        "sys.argv", ["backfill_irradiance", "--sqlite", path, "--lat", "-37.9", "--lon", "145.0", "--source", "archive"]
+    )
     assert bf.main() == 0
 
     assert "solcast_data" not in _tables(path)
@@ -841,6 +843,153 @@ async def test_backfill_into_a_compacted_store_writes_scaled_irradiance(hass, tm
     rows = {r["site"]: r for r in s._query("SELECT site, ghi FROM slot_rows WHERE period_end_epoch = ?", (T0,))}
     await s.async_close()
     assert rows["_total"]["ghi"] == rows["site-a"]["ghi"] == pytest.approx(800.0)  # Property-wide, on every array.
+
+
+def _quarter_hours(around: int, gaps: tuple[int, ...] = ()) -> dict[int, dict]:
+    """15-minute samples around ``around``, every value distinct, so a mis-aligned mean shows."""
+    out = {}
+    for k in range(-6, 7):
+        if k in gaps:
+            continue
+        e = around + 900 * k
+        out[e] = {"ghi": 600.0 + 10 * k, "dni": 700.0 + 20 * k, "dhi": 80.0 + k, "clouds": 30.0 + 5 * k, "temp": 19.0 + k}
+    return out
+
+
+@pytest.mark.parametrize("layout", ["dual", "compacted"])
+@pytest.mark.parametrize("weather", [False, True])
+async def test_backfill_forecast_source_reduces_as_the_live_loop_does(hass, tmp_path, monkeypatch, layout, weather):
+    """Mean of the samples at period_end − 15 min and period_end; weather only with --weather."""
+    s = await _weather_store(hass, tmp_path, layout)
+    path = s._path
+    await s.async_close()
+
+    bf = _tool_module("backfill_irradiance")
+    monkeypatch.setattr(bf, "fetch_forecast", lambda *a: _quarter_hours(T0))
+    argv = ["backfill_irradiance", "--sqlite", path, "--lat", "-37.9", "--lon", "145.0"]
+    monkeypatch.setattr("sys.argv", argv + (["--weather"] if weather else []))
+    assert bf.main() == 0
+
+    s = await _open(hass, path)
+    rows = {
+        (r["period_end_epoch"], r["site"]): r
+        for r in s._query("SELECT period_end_epoch, site, ghi, dni, dhi, clouds, temp FROM slot_rows", ())
+    }
+    legacy = s._query("SELECT site, description FROM solcast_data WHERE period_end_epoch = ?", (T0,)) if layout == "dual" else []
+    await s.async_close()
+    for site in ("_total", "site-a"):
+        got = rows[(T0, site)]
+        assert (got["ghi"], got["dni"], got["dhi"]) == (595.0, 690.0, 79.5)  # Samples k = −1 and 0.
+        assert (got["clouds"], got["temp"]) == ((27, pytest.approx(18.5)) if weather else (96, pytest.approx(11.5)))
+        assert rows[(T0 + 1800, site)]["ghi"] == 500.0  # Had irradiance: left alone.
+        assert rows[(T0 + 5400, site)]["ghi"] == 655.0  # Samples k = 5 and 6.
+    if weather:
+        assert {r["description"] for r in legacy} <= {"open-meteo"}
+
+
+async def test_backfill_forecast_source_skips_a_slot_missing_one_sample(hass, tmp_path, monkeypatch):
+    """A slot with only one of its two quarter-hours is left: one alone would weight it to one end."""
+    s = await _weather_store(hass, tmp_path, "compacted")
+    path = s._path
+    await s.async_close()
+
+    bf = _tool_module("backfill_irradiance")
+    monkeypatch.setattr(bf, "fetch_forecast", lambda *a: _quarter_hours(T0, gaps=(-1,)))
+    monkeypatch.setattr("sys.argv", ["backfill_irradiance", "--sqlite", path, "--lat", "-37.9", "--lon", "145.0"])
+    assert bf.main() == 0
+
+    conn = sqlite3.connect(path)
+    ghi = dict(conn.execute("SELECT period_end_epoch, ghi FROM slot_property").fetchall())
+    conn.close()
+    assert ghi[T0] == 0
+    assert ghi[T0 + 5400] == 6550
+
+
+async def _weather_store(hass, tmp_path, layout: str, description: str = "open-meteo") -> SqliteStore:
+    """A live store, dual-writing or compacted, holding one failed slot among good ones.
+
+    T0 is daylight with no irradiance and the stale weather a failed request left;
+    T0 + 1800 is daylight with irradiance; T0 + 3600 is a night row (no irradiance is
+    correct there); T0 + 5400 is daylight and missing, but at the query's upper bound.
+    """
+    path = _upgraded_file(tmp_path / "up.db") if layout == "dual" else str(tmp_path / "fresh.db")
+    s = await _open(hass, path)
+    for site in ("_total", "site-a"):
+        await s.async_insert_record(_record(T0, site, clouds=96, temp=11.5, description=description))
+        await s.async_insert_record(_record(T0 + 1800, site, ghi=500.0, dni=400.0, dhi=100.0))
+        await s.async_insert_record(_record(T0 + 3600, site, zenith=95.0, pv_actual=0.1))
+        await s.async_insert_record(_record(T0 + 5400, site))
+    assert s.dual_writing is (layout == "dual")
+    return s
+
+
+_LATE = {"ghi": 612.5, "dni": 700.25, "dhi": 80.04, "clouds": 37.0, "temp": 19.26}
+
+
+@pytest.mark.parametrize("layout", ["dual", "compacted"])
+async def test_missing_irradiance_finds_failed_daylight_slots_only(hass, tmp_path, layout):
+    s = await _weather_store(hass, tmp_path, layout)
+    try:
+        assert await s.async_get_slots_missing_irradiance(T0 - 1800, T0 + 5400) == [T0]
+        assert await s.async_get_slots_missing_irradiance(T0 + 1, T0 + 7200) == [T0 + 5400]
+    finally:
+        await s.async_close()
+
+
+@pytest.mark.parametrize("layout", ["dual", "compacted"])
+async def test_fill_weather_writes_every_schema_and_every_array(hass, tmp_path, layout):
+    s = await _weather_store(hass, tmp_path, layout)
+    try:
+        filled = await s.async_fill_weather({T0: dict(_LATE), T0 + 1800: dict(_LATE)}, "open-meteo")
+        assert filled == 1  # T0 + 1800 already had irradiance: untouched.
+        rows = {
+            (r["period_end_epoch"], r["site"]): r
+            for r in s._query(f"SELECT period_end_epoch, site, ghi, dni, dhi, clouds, temp FROM {s._source}", ())
+        }
+        raw = s._query("SELECT ghi, dni, dhi, clouds, temp FROM slot_property WHERE period_end_epoch = ?", (T0,))
+        assert dict(raw[0]) == {"ghi": 6125, "dni": 7003, "dhi": 800, "clouds": 37, "temp": 193}  # As live scales.
+        legacy = s._query("SELECT ghi, clouds, temp, description FROM solcast_data", ()) if layout == "dual" else []
+        assert await s.async_fill_weather({T0: dict(_LATE)}, "open-meteo") == 0  # Repeat: a no-op.
+    finally:
+        await s.async_close()
+    for site in ("_total", "site-a"):
+        got = rows[(T0, site)]
+        assert (got["ghi"], got["dni"], got["dhi"]) == (612.5, 700.3, 80.0)
+        assert (got["clouds"], got["temp"]) == (37, pytest.approx(19.3))
+        assert rows[(T0 + 1800, site)]["ghi"] == 500.0
+        assert rows[(T0 + 1800, site)]["clouds"] == 10  # Its own weather kept too.
+    if layout == "dual":
+        assert sorted((r["ghi"], r["clouds"], r["temp"], r["description"]) for r in legacy if r["ghi"] == 612.5) == [
+            (612.5, 37, 19.26, "open-meteo")
+        ] * 2
+
+
+@pytest.mark.parametrize("layout", ["dual", "compacted"])
+async def test_fill_weather_without_clouds_keeps_the_stored_weather(hass, tmp_path, layout):
+    """With OWM configured only irradiance is passed: the slot's clouds/temp stay OWM's."""
+    s = await _weather_store(hass, tmp_path, layout, description="broken clouds")
+    try:
+        # Even if a description is offered, it belongs to the weather, which is not being written.
+        await s.async_fill_weather({T0: {"ghi": 612.5, "dni": 700.25, "dhi": 80.04, "clouds": None}}, "open-meteo")
+        row = s._query(f"SELECT ghi, clouds, temp FROM {s._source} WHERE period_end_epoch = ? AND site = '_total'", (T0,))
+        desc = s._query("SELECT description FROM solcast_data WHERE period_end_epoch = ?", (T0,)) if layout == "dual" else []
+    finally:
+        await s.async_close()
+    assert (row[0]["ghi"], row[0]["clouds"], row[0]["temp"]) == (612.5, 96, pytest.approx(11.5))
+    assert [r["description"] for r in desc] == (["broken clouds"] * 2 if layout == "dual" else [])
+
+
+async def test_fill_weather_is_refused_read_only(hass, tmp_path):
+    s = await _weather_store(hass, tmp_path, "compacted")
+    path = s._path
+    await s.async_close()
+    ro = SqliteStore(hass, path, readonly=True)
+    assert await ro.async_connect() is True
+    try:
+        assert await ro.async_fill_weather({T0: dict(_LATE)}, "open-meteo") == 0
+        assert await ro.async_get_slots_missing_irradiance(T0 - 1800, T0 + 1) == [T0]
+    finally:
+        await ro.async_close()
 
 
 def test_the_design_document_column_reference_matches_the_code():

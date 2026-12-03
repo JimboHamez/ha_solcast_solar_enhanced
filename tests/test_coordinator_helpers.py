@@ -48,6 +48,7 @@ from custom_components.solcast_solar_enhanced.const import (
     ISSUE_CAPACITY_LOOKS_DC,
     KT_GHI_CS_FLOOR,
     KT_ZENITH_MAX,
+    OPENMETEO_CATCHUP_S,
     UPDATE_INTERVAL_MINUTES,
 )
 
@@ -598,6 +599,17 @@ async def test_async_force_dampening_invokes_run(hass, coordinator):
         run.assert_awaited_once()
 
 
+def _open_meteo(*responses: dict) -> SimpleNamespace:
+    """An Open-Meteo client stand-in: each call returns the next response for every epoch asked for."""
+    queue = list(responses)
+
+    async def intervals(epochs):
+        got = queue.pop(0) if len(queue) > 1 else queue[0]
+        return {e: dict(got) for e in epochs}
+
+    return SimpleNamespace(async_get_intervals=AsyncMock(side_effect=intervals))
+
+
 async def test_async_force_fetch_weather_uses_owm(hass, coordinator):
     coordinator.data = {}
     coordinator._owm = type("O", (), {"async_fetch": AsyncMock(return_value={"temp": 9, "clouds": 50, "description": "x"})})()
@@ -614,7 +626,7 @@ async def test_async_force_fetch_weather_refreshes_open_meteo_too(hass, coordina
     coordinator.data = {}
     coordinator._owm = None
     fetched = {"ghi": 720.0, "dni": 810.0, "dhi": 95.0, "clouds": 12, "temp": 18.5}
-    coordinator._openmeteo = SimpleNamespace(async_get_interval=AsyncMock(return_value=fetched))
+    coordinator._openmeteo = _open_meteo(fetched)
 
     await coordinator.async_force_fetch_weather()
 
@@ -629,9 +641,7 @@ async def test_open_meteo_does_not_displace_a_configured_owm_reading(hass, coord
     coordinator._owm = SimpleNamespace(
         async_fetch=AsyncMock(return_value={"temp": 9.0, "clouds": 88, "description": "owm"})
     )
-    coordinator._openmeteo = SimpleNamespace(
-        async_get_interval=AsyncMock(return_value={"ghi": 400.0, "dni": 0.0, "dhi": 400.0, "clouds": 12, "temp": 18.5})
-    )
+    coordinator._openmeteo = _open_meteo({"ghi": 400.0, "dni": 0.0, "dhi": 400.0, "clouds": 12, "temp": 18.5})
 
     await coordinator.async_force_fetch_weather()
 
@@ -639,6 +649,119 @@ async def test_open_meteo_does_not_displace_a_configured_owm_reading(hass, coord
     assert coordinator._weather["clouds"] == 88
     # Irradiance still comes from Open-Meteo — OWM has none.
     assert coordinator._irradiance["ghi"] == 400.0
+
+
+_FAILED = {"ghi": None, "dni": None, "dhi": None, "clouds": None, "temp": None}
+
+
+async def test_a_failed_open_meteo_request_leaves_the_weather_unknown_not_stale(hass, coordinator):
+    """Without OWM, a failed request must not leave the last reading in place.
+
+    It used to: the last good clouds/temp were stored on every slot until the next
+    success (a live store held 96% / 11.5 °C all day on a clear 18 Nov 2026).
+    """
+    coordinator.data = {}
+    coordinator._owm = None
+    coordinator._openmeteo = _open_meteo({"ghi": 720.0, "dni": 810.0, "dhi": 95.0, "clouds": 12, "temp": 18.5}, _FAILED)
+
+    await coordinator.async_force_fetch_weather()
+    assert coordinator._weather["clouds"] == 12
+    await coordinator.async_force_fetch_weather()
+
+    assert coordinator._weather == {"temp": None, "clouds": None, "description": "unavailable"}
+    # Stored as the excluded sentinel, the same as a failed OWM fetch.
+    assert coordinator._weather_for_storage() == (0.0, 100, "unavailable")
+
+
+async def test_a_failed_open_meteo_request_does_not_touch_a_configured_owm_reading(hass, coordinator):
+    coordinator.data = {}
+    coordinator._owm = SimpleNamespace(
+        async_fetch=AsyncMock(return_value={"temp": 9.0, "clouds": 88, "description": "owm"})
+    )
+    coordinator._openmeteo = _open_meteo(_FAILED)
+
+    await coordinator.async_force_fetch_weather()
+
+    assert coordinator._weather == {"temp": 9.0, "clouds": 88, "description": "owm"}
+
+
+def _missing_store(coordinator, missed: list[int]) -> SimpleNamespace:
+    """A store stand-in holding ``missed`` as the slots stored without irradiance."""
+    coordinator._opts = {**coordinator._opts, CONF_DB_ENABLED: True}
+    return SimpleNamespace(
+        async_get_slots_missing_irradiance=AsyncMock(return_value=missed),
+        async_fill_weather=AsyncMock(return_value=len(missed)),
+    )
+
+
+async def test_slots_missed_earlier_are_filled_from_the_same_response(hass, coordinator):
+    """One request serves the current slot and every recent daylight slot stored without irradiance."""
+    now = 1_795_000_200
+    coordinator._owm = None
+    coordinator._db = _missing_store(coordinator, [now - 3600, now - 1800])
+    per_epoch = {
+        now: {"ghi": 500.0, "dni": 600.0, "dhi": 90.0, "clouds": 20.6, "temp": 19.0},
+        now - 1800: {"ghi": 480.5, "dni": 590.0, "dhi": 88.0, "clouds": 33.5, "temp": 18.4},
+        now - 3600: {"ghi": 0.0, "dni": 0.0, "dhi": 0.0, "clouds": 40.0, "temp": 18.0},  # Still dark: left.
+    }
+    coordinator._openmeteo = SimpleNamespace(
+        async_get_intervals=AsyncMock(side_effect=lambda eps: {e: per_epoch[e] for e in eps})
+    )
+
+    await coordinator._fetch_weather_sources(now)
+
+    coordinator._openmeteo.async_get_intervals.assert_awaited_once_with([now, now - 3600, now - 1800])
+    since, before = coordinator._db.async_get_slots_missing_irradiance.await_args.args
+    assert (since, before) == (now - OPENMETEO_CATCHUP_S, now)  # The current slot is written fresh, not filled.
+    values, description = coordinator._db.async_fill_weather.await_args.args
+    # Clouds truncated to a whole percent, as the live write stores them.
+    assert values == {now - 1800: {"ghi": 480.5, "dni": 590.0, "dhi": 88.0, "clouds": 33, "temp": 18.4}}
+    assert description == "open-meteo"
+    assert coordinator._weather["clouds"] == 20
+
+
+async def test_with_owm_configured_only_the_irradiance_is_filled(hass, coordinator):
+    """OWM supplied those slots' clouds/temp; the late Open-Meteo response is not theirs to replace."""
+    now = 1_795_000_200
+    coordinator._owm = SimpleNamespace(
+        async_fetch=AsyncMock(return_value={"temp": 9.0, "clouds": 88, "description": "owm"})
+    )
+    coordinator._db = _missing_store(coordinator, [now - 1800])
+    coordinator._openmeteo = _open_meteo({"ghi": 480.5, "dni": 590.0, "dhi": 88.0, "clouds": 33.5, "temp": 18.4})
+
+    await coordinator._fetch_weather_sources(now)
+
+    values, description = coordinator._db.async_fill_weather.await_args.args
+    assert values == {now - 1800: {"ghi": 480.5, "dni": 590.0, "dhi": 88.0}}
+    assert description is None
+
+
+async def test_nothing_is_filled_while_the_request_is_still_failing(hass, coordinator):
+    now = 1_795_000_200
+    coordinator._owm = None
+    coordinator._db = _missing_store(coordinator, [now - 1800])
+    coordinator._openmeteo = _open_meteo(_FAILED)
+
+    await coordinator._fetch_weather_sources(now)
+
+    values, _ = coordinator._db.async_fill_weather.await_args.args
+    assert values == {}
+
+
+@pytest.mark.parametrize("store", ["none", "disabled"])
+async def test_no_store_means_no_catch_up_query(hass, coordinator, store):
+    now = 1_795_000_200
+    coordinator._owm = None
+    if store == "none":
+        coordinator._db = None
+    else:
+        coordinator._db = _missing_store(coordinator, [now - 1800])
+        coordinator._opts = {**coordinator._opts, CONF_DB_ENABLED: False}
+    coordinator._openmeteo = _open_meteo({"ghi": 500.0, "dni": 600.0, "dhi": 90.0, "clouds": 20, "temp": 19.0})
+
+    await coordinator._fetch_weather_sources(now)
+
+    coordinator._openmeteo.async_get_intervals.assert_awaited_once_with([now])
 
 
 async def test_async_force_fetch_weather_raises_when_no_source_is_enabled(hass, coordinator):

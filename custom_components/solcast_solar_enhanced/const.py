@@ -42,6 +42,15 @@ CONF_INVERTER_TEMP_SENSOR = "inverter_temp_sensor"
 # A binary_sensor that is on while the inverter holds its output down, for any
 # reason. Brands report this differently, so a template maps each one onto it.
 CONF_INVERTER_LIMITED_SENSOR = "inverter_limited_sensor"
+# Signed grid power (positive while importing) and instantaneous generation power,
+# for the planned export-hold measures. Not yet shown in the config flow; the input
+# suggester already proposes them from the Energy dashboard so the fields arrive
+# pre-filled.
+CONF_GRID_POWER_SENSOR = "grid_power_sensor"
+CONF_GENERATION_POWER_SENSOR = "generation_power_sensor"
+# The grid sensor reads positive while exporting (Home Assistant's convention, the default, is positive
+# while importing). Only the cut-step direction test needs the sign.
+CONF_GRID_POWER_EXPORT_POSITIVE = "grid_power_export_positive"
 # Stored when a curtailment input is not configured or could not be read. The
 # limited fraction and the export limit both have a meaningful 0, so 0 cannot
 # stand for "unknown" the way it does for voltage and temperature.
@@ -103,6 +112,8 @@ class GateFlag(IntFlag):
     POA_SHAPE = 1 << 8  # Dips were judged against the array's plane-of-array clear-sky shape.
     VMODEL_READY = 1 << 9  # The voltage model was trained, so vexcess_s is valid.
     EXPORT_COUNTER = 1 << 10  # The export series came from an energy counter, so export_pinned_s is >= 300 s coarse.
+    NET_SERIES = 1 << 11  # Grid power and generation power were both available, so gen_steps/held_steps are valid.
+    GEN_SENSOR = 1 << 12  # Generation for the step measures came from the generation-power sensor, not DC V x I.
 
 
 # A normalised power below this share of the slot's own p90 counts as a dip.
@@ -110,6 +121,45 @@ GATE_DIP_THRESHOLD = 0.8
 # A sky-dip episode shorter than this is not counted as a run (sensor jitter).
 GATE_RUN_MIN_S = 10.0
 GATE_COARSE_GAP_S = 60.0
+
+# Export-hold step measures (step_measures.py, record-only). Generation and grid
+# power are compared as time-weighted means over consecutive windows: a regulator
+# needs a few seconds to settle after a load step, so differencing raw samples
+# (or windows much shorter than this) books its correction as the step itself.
+# Validated on a Fronius GEN24: 30 s and 60 s windows, or Envoy-style 60 s polls,
+# separate a hold from free running; 5 s does not.
+STEP_WINDOW_S = 30.0
+# Windows are compared at every boundary this far apart, not only a window apart, and
+# the largest step within any one window's span is the one counted. On a fixed grid a
+# step that straddled a boundary split between two, so its count and verdict depended
+# on where it fell: replayed over 179 slots of 1 Hz history (5-12 Nov 2026), whether a
+# slot held anything flipped with the grid's alignment on 31 slots (8 at 5 s), and the
+# 6 Nov step test's cut was missed at 3 of 10 alignments (none at 5 s).
+STEP_HOP_S = 5.0
+# A change in generation between windows at least this large is a step (W).
+STEP_MIN_W = 300.0
+# A step is "held" when net power moved by no more than this share of it.
+STEP_HELD_FRACTION = 0.25
+# A held step is "regulated" when every tracker's voltage moved at least this share
+# against power: the inverter moving along its curve, not the sky changing.
+STEP_REGULATED_V = 0.01
+# An unheld drop is a "cut" when every tracker's voltage rose at least this share,
+# from at least STEP_CUT_MIN_W: output pulled away from the MPP, not a cloud.
+STEP_CUT_V = 0.05
+STEP_CUT_MIN_W = 1000.0
+# A cut must also show against the slot before the episode and still hold one window
+# later: the grid takes at least STEP_CUT_ABSORBED of the generation lost between them.
+# When a load drops at an export limit, export overshoots the limit until the inverter
+# winds generation back. Codes allow up to STEP_LIMITER_RESPONSE_S for that (AS/NZS
+# 4777.2 soft limit 15 s, ENA G100 5 s, a US power control system up to 30 s; a Fronius
+# GEN24 measured at most 11 s), so the reference window ends that long before the window
+# ahead of the step: a reference taken inside the overshoot reads the recovery as a cut.
+STEP_CUT_ABSORBED = 0.75
+STEP_LIMITER_RESPONSE_S = 30.0
+# Grid and generation power inputs updating more slowly than this cannot resolve a
+# step; a repair issue says so once STEP_INPUT_CHECK_SLOTS daylight slots agree.
+STEP_INPUT_MAX_GAP_S = 60.0
+STEP_INPUT_CHECK_SLOTS = 6
 GATE_PARTIAL_FRACTION = 0.1
 GATE_LOW_SUN_ELEVATION = 15.0
 # An energy counter becomes a power series only over windows at least this long
@@ -126,6 +176,15 @@ VMODEL_STEADY_CV = 0.03  # Current coefficient of variation below which a sample
 VMODEL_SCAN_WINDOW_S = 30.0  # MPPT scan dips are judged against the max over this half-width.
 VMODEL_SCAN_RATIO = 0.95
 VMODEL_SHADE_SPREAD = 0.05  # Trackers further apart than this are bypass-shaded, not limited.
+# The spread is judged on each tracker's voltage over its own reference, never across raw
+# volts: strings of different lengths sit 20-35% apart (issue #109: 202/269/239 V), so a
+# raw comparison rejected every sample and the model never trained. Before the model is
+# ready the reference is the tracker's median share of the slot voltage over the last
+# VMODEL_SHARE_SLOTS slots (in memory), used once VMODEL_SHARE_MIN_SLOTS have been seen;
+# a slot adds its shares only with at least VMODEL_SHARE_MIN_SAMPLES judged samples.
+VMODEL_SHARE_SLOTS = 48
+VMODEL_SHARE_MIN_SLOTS = 3
+VMODEL_SHARE_MIN_SAMPLES = 60
 VMODEL_MIN_CURRENT_A = 0.5
 VMODEL_MIN_SAMPLES = 2000.0  # Healthy samples per tracker before the model is used.
 VMODEL_FORGET = 0.93  # Daily decay of the running sums: about a 14-day memory.
@@ -329,6 +388,15 @@ OWM_URL = "https://api.openweathermap.org/data/2.5/weather"
 # tolerates its ~5-day finalisation lag).
 OPENMETEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPENMETEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+# Days of past 15-minute data each live request carries. The series starts at 00:00
+# UTC that many days back, so it always reaches at least OPENMETEO_CATCHUP_S before
+# now: a slot whose own request failed is filled from a later cycle's response.
+OPENMETEO_PAST_DAYS = 2
+OPENMETEO_CATCHUP_S = 48 * 3600
+# A request that timed out, could not connect or got a 5xx is tried once more after
+# this pause (the 15 s request timeout is separate). A live store lost 128 daylight
+# slots this way between June and November 2026, at least one to a TimeoutError.
+OPENMETEO_RETRY_DELAY_S = 5.0
 
 # Repair-issue id raised when cloud-driven features (tuning/dampening) are enabled
 # but no OpenWeatherMap source is configured. Translation lives under `issues`.
@@ -366,6 +434,10 @@ ISSUE_CAPACITY_LOOKS_DC = "capacity_looks_dc"
 # Raised when the database was written by a newer release than the one running (a
 # downgrade): the store is opened read-only and nothing is recorded or pushed.
 ISSUE_SCHEMA_TOO_NEW = "schema_too_new"
+# Raised per input when the grid or generation power sensor updates more slowly than
+# STEP_INPUT_MAX_GAP_S over STEP_INPUT_CHECK_SLOTS daylight slots: the export-hold
+# step counts cannot resolve a step from it. Id is suffixed with the config key.
+ISSUE_STEP_INPUT_SLOW = "step_input_slow"
 # Real DC/AC ratios run 1.1-1.35; 1.05 catches them while tolerating rounding and
 # the odd genuinely oversized-inverter install.
 CAPACITY_DC_SUSPECT_RATIO = 1.05

@@ -70,6 +70,11 @@ class StoreRecord(TypedDict, total=False):
     vratio_p90: float
     sample_gap_s: float
     gate_flags: int
+    # Schema v2 only (record-only export-hold steps; see step_measures.py). -1 = unknown.
+    gen_steps: float
+    held_steps: float
+    regulated_steps: float
+    cut_steps: float
     shade_dip_s: float
 
 
@@ -141,6 +146,23 @@ class DiscoveredSite(TypedDict, total=False):
     name: str
     resource_id: str
     tilt: float
+
+
+class InputSuggestions(TypedDict, total=False):
+    """Entities proposed for empty fields on a first-time setup, keyed by config key.
+
+    Each key is the matching ``CONF_*`` string, which a test pins. Only keys with a
+    confident suggestion are present.
+    """
+
+    generation_power_sensor: str
+    grid_power_sensor: str
+    mppt1_current_sensor: str
+    mppt1_voltage_sensor: str
+    mppt2_current_sensor: str
+    mppt2_voltage_sensor: str
+    pv_actual_sensor: str
+    pv_export_sensor: str
 
 
 class MpptTracker(TypedDict, total=False):
