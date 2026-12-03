@@ -95,7 +95,9 @@ def fetch_archive(lat: float, lon: float, start: dt.date, end: dt.date) -> list[
             "start_date": cur.isoformat(), "end_date": chunk_end.isoformat(),
             "hourly": ",".join(VARS), "timezone": "UTC",
         })
-        with urllib.request.urlopen(f"{ARCHIVE_URL}?{params}", timeout=120) as resp:
+        # Fixed https Open-Meteo base + urlencoded lat/lon/dates only (no scheme or host from input);
+        # offline CLI, never runs inside Home Assistant.
+        with urllib.request.urlopen(f"{ARCHIVE_URL}?{params}", timeout=120) as resp:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             data = json.load(resp)
         h = data.get("hourly", {})
         times = h.get("time") or []
@@ -122,7 +124,9 @@ def fetch_forecast(lat: float, lon: float, start: dt.date, end: dt.date) -> dict
             "start_date": cur.isoformat(), "end_date": chunk_end.isoformat(),
             "minutely_15": ",".join(VARS), "timezone": "UTC",
         })
-        with urllib.request.urlopen(f"{FORECAST_URL}?{params}", timeout=120) as resp:
+        # Fixed https Open-Meteo base + urlencoded lat/lon/dates only (no scheme or host from input);
+        # offline CLI, never runs inside Home Assistant.
+        with urllib.request.urlopen(f"{FORECAST_URL}?{params}", timeout=120) as resp:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             data = json.load(resp)
         m = data.get("minutely_15", {})
         times = m.get("time") or []
