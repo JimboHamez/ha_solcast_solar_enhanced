@@ -14,10 +14,10 @@ Note that **site IDs are not PII**.
 
 | Version      | Supported          |
 | ------------ | ------------------ |
-| 1.15.x (beta) | :white_check_mark: |
+| 1.16.x (beta) | :white_check_mark: |
+| 1.15.x       | :white_check_mark: |
 | 1.14.x       | :white_check_mark: |
-| 1.13.x       | :white_check_mark: |
-| < 1.13       | :x:                |
+| < 1.14       | :x:                |
 
 
 ## Reporting a Vulnerability

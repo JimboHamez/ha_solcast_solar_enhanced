@@ -5,136 +5,20 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.16.0b1.dev5] - 2026-11-21
+## [1.16.0b1] - 2026-12-03
 
-> Private test build, not published. Installs over 1.16.0b1.dev4 with nothing else to do. Gaps
-> recorded before it are filled automatically only within the last 48 hours; for older ones run
-> `tools/backfill_irradiance.py --weather` on a copy of the database.
+**Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for
+telling an inverter holding back apart from shading.** Tuning and dampening work as before. The one
+difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they
+can count again. Drop-in over 1.15.0: the new columns are added at start-up without a migration, and going
+back to 1.15.0 leaves them in place, unread. Thanks to @guiguan for two voltage-model bugs found on a
+three-string inverter (issue #109).
 
-### Fixed
-
-- **A failed Open-Meteo request no longer stores the last reading as the current weather.** With no
-  OpenWeatherMap key, Open-Meteo is the cloud and temperature source, and a failed request left the
-  previous values in place. Every slot of an outage was then stored with them: a live store had
-  13–18 Nov 2026 at 96% cloud and 11.5 °C all day, when 18 Nov was mostly clear and reached 19 °C.
-  A failed request now reads as unknown, the same as a failed OpenWeatherMap fetch: the Weather
-  Temperature and Cloud Cover sensors go unavailable, and the slot is stored as 100% cloud so it
-  can never pass as clear.
-- **Half-hours missed while Open-Meteo was unreachable are now filled in.** Each request already
-  returns past data, so the next one that succeeds fills every daylight half-hour of the last 48
-  hours that was stored without irradiance, at no extra request. Cloud cover and temperature are
-  filled too when Open-Meteo is the weather source. A row that already has irradiance is never
-  touched. That live store had lost 128 daylight half-hours since June, 88 of them on 13–18 Nov.
-- **A request that times out is tried once more.** A timeout, a connection error or a server error
-  (5xx) is retried after 5 s. A 4xx reply is not, since it would fail the same way again.
-
-### Changed
-
-- **`tools/backfill_irradiance.py` reads the same 15-minute data the integration collects**
-  (`--source forecast`, the new default), averaged over each half-hour exactly as live. Against what
-  a live install stored, its GHI error was 54 W/m², against 87 W/m² for the ERA5 hourly archive the
-  tool used before, which is still available as `--source archive`. A new `--weather` flag also
-  replaces cloud cover and temperature on the rows it fills, for installs where Open-Meteo is the
-  weather source.
-
-## [1.16.0b1.dev4] - 2026-11-12
-
-> Private test build, not published. Changes how the step counts are taken, where the per-slot work
-> runs, and which trackers the voltage model judges and how, so installing over 1.16.0b1.dev3 needs
-> nothing else. The stored voltage model is kept. Rows dev3 recorded keep their old values.
-
-### Changed
-
-- **A step's count no longer depends on where it falls in a 30 s window.** The windows either side of
-  a boundary are now compared every 5 s, not only every 30 s, and the largest step within any one
-  window's span is the one counted. On the fixed grid a step that straddled a boundary split in two:
-  a 400 W load step half way into a window vanished, a 1 kW one counted twice. Replayed over 179
-  daylight slots of 1 Hz history (5–12 Nov 2026), whether a slot held anything changed with the grid's
-  alignment on 31 slots before and 8 now, and the 6 Nov step test's cut, missed at 3 of 10 alignments,
-  is now found at all of them. Free-running slots still show about 4% of steps held. Pinned slots rise
-  from 44% to 53%, because a step that used to split into two sub-300 W halves now counts once.
-  `gen_steps` therefore counts distinct steps, still at most one per 30 s. The cut look-back is unchanged:
-  a step within 90 s of the slot's start or 60 s of its end still can't be judged a cut.
-
-### Fixed
-
-- **The per-slot sample work no longer runs on Home Assistant's event loop.** Converting the slot's
-  recorder states (about 12,000 a half-hour with 1 Hz inputs), the DC and export reductions, and the
-  off-MPP walk of the curtailment capture ran on the loop since 1.15.0. That was about 21 ms per
-  daylight slot on an Intel i5, an estimated 100–170 ms on a Raspberry Pi 4, during which automations
-  and the UI waited. All of it now runs in the executor beside the slot gate. Measured total cost is
-  unchanged at about 75–90 ms per daylight half-hour on the i5, roughly 0.4–0.7 s on a Pi 4
-  (estimated). A 2,000-slot soak in a thread pool showed no memory growth and no reference cycles.
-  The gate's input preparation also moved inside the job's error guard, so a failure there now leaves
-  that slot's gate columns unknown rather than abandoning the update.
-- **Every tracker on the inverter is now judged** (issue #109). The property's trackers were capped at
-  two, so on a three-MPPT inverter the third string never reached the voltage model, and the step
-  measures' voltage check (and their DC fallback for generation) missed it too. The cap now applies
-  only to the two stored `dc_voltage`/`dc_current` column pairs. The voltage model also runs per
-  inverter now, the way `dc_offmpp_min` already did, and the property row takes the worst inverter.
-- **The voltage model trains on strings of different lengths** (issue #109). Its bypass-shading test
-  rejected any sample where the trackers sat more than 5% apart in raw volts. Strings of different
-  lengths sit 20–35% apart, so every sample failed and the model never trained (`n = 0` on the
-  reporter's three-string system; 0 samples in four hours of their 19 Oct trace under 1.15.0, 1,323
-  under this build). Each tracker is now judged against its own reference: the model's prediction once
-  it is ready, before that the tracker's usual share of the slot voltage over its last 48 slots. That
-  share is kept in memory, so a model that is not yet ready waits three slots after a restart before
-  it trains. A string shaded 15% below its own normal is still rejected, before and after the model
-  is ready.
-
-## [1.16.0b1.dev3] - 2026-11-11
-
-> Private test build, not published. Changes only how `cut_steps` is counted, so installing over
-> 1.16.0b1.dev2 needs nothing else. Rows dev2 recorded keep their old `cut_steps`.
-
-### Fixed
-
-- **A limiter settling back to the limit is no longer counted as a cut.** When a load drops while export
-  sits at the limit, export overshoots it until the inverter winds generation back, and the trackers
-  walk up as it does. dev2 compared only the windows either side of the step, so the overshoot
-  settling read as a cut: generation down, import up. On the owner's 11 Nov 2026 history (5 kW limit)
-  that booked one at 11:35:30. A cut is now judged by look-back: against a reference window ending 30 s
-  before the window ahead of the step, the window after it must still show generation down at least
-  300 W and import up by at least 75% of that. A generation cap or trip does that for as long as it
-  holds. After a load drop the grid ends where it started, at the limit.
-
-  30 s is the slowest response any code we found allows: 15 s under AS/NZS 4777.2 (soft limit), 5 s
-  under ENA G100, and up to 30 s for a US power control system. The owner's Fronius GEN24 overshot
-  the limit 570 times over 8–11 Nov, half of them over within 3 s and none longer than 11 s.
-
-  Replayed on all three 1 Hz histories (6 Nov step test, 8–9 Nov, 10–11 Nov), the 11 Nov false cut is
-  the only change: the 0 kW switch in the step test is still a cut, and held and regulated counts are
-  unchanged. Cost: a step in a slot's first 90 seconds or its last 30 seconds can't be judged a cut.
-  The dev2 rule that import must rise across the step is gone; the look-back does that job, and also
-  rejects all ten limiter takeovers from 8–9 Nov that dev2 was written for.
-
-## [1.16.0b1.dev2] - 2026-11-09
-
-> Private test build, not published. Changes only how `cut_steps` is counted, and adds one Step 1 toggle,
-> so installing over 1.16.0b1.dev1 needs nothing else. Rows dev1 recorded keep their old `cut_steps`.
-
-### Fixed
-
-- **A limiter taking over is no longer counted as a cut.** When a large load switches off while export is
-  near the limit, the limiter cuts generation and walks the trackers' voltage up, just as a generation cap
-  does, but export *rises* to the limit. On the owner's 8–9 Nov 2026 history (5 kW limit, EV and oven),
-  all ten cut steps were this. A cut now also needs import to rise (export to fall), which removes all ten
-  and keeps a real cap or trip, such as the 0 kW switch in the 6 Nov step test. Held and regulated counts
-  are unchanged: 54% of steps held in the slots pinned at 5 kW, against 5.8% free running.
-
-### Added
-
-- **Grid power sensor reports export as positive** (Step 1, off by default). Grid power is now taken as
-  positive while importing, Home Assistant's and the Energy dashboard's convention. Turn this on for a
-  sensor that reads the other way. Only the cut count uses the sign. Translated into all 11 languages.
-
-## [1.16.0b1.dev1] - 2026-11-09
-
-> Private test build, not published, built on 1.15.0. It ranks above 1.15.0 and any 1.15.x patch, and
-> below 1.16.0b1, so HACS and the Marketplace won't offer 1.15.0 over it. It adds four record-only
-> columns, which an existing store adds on start-up without a migration, so installing over 1.15.0 needs
-> nothing else. Going back to 1.15.0 leaves them in place, unread. The setup pre-fill only does anything
-> when the integration is added for the first time.
+> **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you
+> upgraded from 1.14.0 or earlier and haven't run `compact_database`), 1.17.0 compacts it at the restart
+> that installs it, after the same check `compact_database` makes: the last seven days must agree in both
+> formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database`
+> action. After compacting, going back to 1.14.0 needs `tools/downgrade_v2.py`.
 
 ### Added
 
@@ -143,43 +27,90 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inverter follows the house: a load step moves generation and leaves net power where it was. Free
   running, a generation step is the sky changing and lands on the grid. Each half-hour now records
   (`slot_property`, record-only):
-  - `gen_steps`: generation steps of at least 300 W between consecutive 30 s time-weighted means;
+  - `gen_steps`: generation steps of at least 300 W between 30 s time-weighted means. Windows are compared
+    every 5 s, so a step counts the same wherever it falls, at most one per 30 s;
   - `held_steps`: those net power absorbed (moved by at most a quarter of the step). This needs only the
     two power readings, so it works on string inverters and microinverters alike, and never needs to
     know the limit;
   - `regulated_steps`: held steps where every DC tracker's voltage also moved at least 1% against power.
     A battery or a solar-surplus EV charger can hold net power too, but it leaves the trackers on their
     maximum power point;
-  - `cut_steps`: drops net power did *not* absorb, with every tracker's voltage up at least 5% from at
-    least 1 kW: a generation cap or trip rather than an export hold.
+  - `cut_steps`: drops net power did *not* absorb, with every tracker's voltage up at least 5%: a
+    generation cap or trip rather than an export hold. A cut is judged against a window ending 30 s
+    before the step, the slowest limiter response any grid code we found allows, so a limiter settling
+    back to its limit after a load drop is not counted. A step in a slot's first 90 s or last 60 s can't
+    be judged a cut.
 
-  The last two need DC voltage and read `-1` without it. Generation comes from the new generation power
-  sensor when set, else from the MPPT trackers (V × I). The grid sensor's sign did not matter here (dev2 changed that). New
-  `gate_flags` bits: 11 `NET_SERIES` (both power series were there) and 12 `GEN_SENSOR` (generation came
-  from the sensor). On the 6 Nov 2026 Fronius step test (0 kW, then 2 kW) the holds showed 47–60% of
-  steps held against 0% free running. A 30 s window is the shortest that works, because a regulator
-  needs a few seconds to settle after each step.
-- **Both inputs are pre-filled on first setup** from the Energy dashboard's grid and solar power sensors
-  (see below). An energy counter is refused on Step 1, since it can't resolve a 30 s step. A repair issue says
-  when either input updates more slowly than once a minute, judged over six daylight slots.
+  The last two need DC voltage and read `-1` without it. Generation comes from the generation power
+  sensor when set, else from the MPPT trackers (V × I). New `gate_flags` bits: 11 `NET_SERIES` (both power
+  series were there) and 12 `GEN_SENSOR` (generation came from the sensor). Replayed on the owner's 1 Hz
+  history, slots pinned at a 5 kW limit held 53% of their steps, against about 4% free running. An energy
+  counter is refused for either input, since it can't resolve a 30 s step, and a repair issue says when
+  either updates more slowly than once a minute, judged over six daylight slots.
+- **Grid power sensor reports export as positive** (Step 1, off by default). Grid power is taken as
+  positive while importing, Home Assistant's and the Energy dashboard's convention. Turn this on for a
+  sensor that reads the other way. Only the cut count uses the sign. Translated into all 11 languages.
 - **A first-time setup pre-fills inputs Home Assistant already knows.** Two sources, in order of trust:
   - **The Energy dashboard.** Its solar production counter becomes the PV generation sensor and its grid
-    export counter the PV export sensor. Its grid and solar *power* sensors fill the two new power inputs
-    above. Home Assistant has already turned the grid
-    power sensor into "positive while importing", whatever the sensor's own sign.
+    export counter the PV export sensor. Its grid and solar *power* sensors fill the two power inputs
+    above; Home Assistant has already turned grid power into "positive while importing", whatever the
+    sensor's own sign.
   - **The Fronius integration's DC sensors**, matched by unique id: MPPT 1 is `voltage_dc`/`current_dc`
     and MPPT 2 the `_2` pair. On a multi-array system they are offered on the first array in the per-array
-    step, as the existing MPPT hand-over already does. Nothing is offered when several Fronius inverters
-    report DC data.
-- **Tariff and daily meters are never offered as counters.** A utility meter split into peak and off-peak
-  (or reset daily) counts only part of the time. A meter created in the UI is traced back to the sensor it
-  meters, and split meters that share a source count as one. A meter defined in YAML can't be traced, so
-  that field is left empty. Two solar sources with different counters are taken to be two arrays, and no
-  property-wide counter is offered.
-- **A suggestion is only ever a pre-fill.** It fills an empty field on a first-time setup and nothing else:
-  the options flow and Reconfigure never suggest, since an empty field there may be deliberate. Clearing a
-  suggested field leaves it empty. Entity names are never used, because entity ids follow the install's
-  language and users rename them.
+    step. Nothing is offered when several Fronius inverters report DC data.
+
+  Tariff and daily meters are never offered as counters, since they count only part of the time. A meter
+  created in the UI is traced back to the sensor it meters; one defined in YAML can't be, so that field is
+  left empty. Two solar sources with different counters are taken to be two arrays, and no property-wide
+  counter is offered. A suggestion only fills an empty field on a first-time setup: the options flow and
+  Reconfigure never suggest, clearing a suggested field leaves it empty, and entity names are never used,
+  because entity ids follow the install's language and users rename them.
+
+### Fixed
+
+- **A failed Open-Meteo request no longer stores the last reading as the current weather.** With no
+  OpenWeatherMap key, Open-Meteo is the cloud and temperature source, and a failed request left the
+  previous values in place for every slot of the outage: a live store had 13–18 Nov 2026 at 96% cloud and
+  11.5 °C all day, when 18 Nov was mostly clear and reached 19 °C. A failed request now reads as unknown,
+  the same as a failed OpenWeatherMap fetch: the Weather Temperature and Cloud Cover sensors go
+  unavailable, and the slot is stored as 100% cloud so it can never pass as clear.
+- **Half-hours missed while Open-Meteo was unreachable are filled in.** Each request already returns past
+  data, so the next one that succeeds fills every daylight half-hour of the last 48 hours that was stored
+  without irradiance, at no extra request. Cloud cover and temperature are filled too when Open-Meteo is
+  the weather source. A row that already has irradiance is never touched. For older gaps, run
+  `tools/backfill_irradiance.py --weather` on a copy of the database.
+- **A request that times out is tried once more.** A timeout, a connection error or a server error (5xx)
+  is retried after 5 s. A 4xx reply is not, since it would fail the same way again.
+- **The per-slot sample work no longer runs on Home Assistant's event loop.** Converting the slot's
+  recorder states (about 12,000 a half-hour with 1 Hz inputs), the DC and export reductions and the
+  off-MPP walk ran on the loop since 1.15.0: about 21 ms per daylight slot on an Intel i5, an estimated
+  100–170 ms on a Raspberry Pi 4, during which automations and the UI waited. All of it now runs in the
+  executor beside the slot gate. A failure while preparing the gate's inputs now leaves that slot's gate
+  columns unknown rather than abandoning the update.
+- **Every tracker on the inverter is now judged** (issue #109). The property's trackers were capped at
+  two, so on a three-MPPT inverter the third string never reached the voltage model, the step counts'
+  voltage check or their DC fallback for generation. The cap now applies only to the two stored
+  `dc_voltage`/`dc_current` column pairs. The voltage model also runs per inverter, as `dc_offmpp_min`
+  already did, and the property row takes the worst inverter.
+- **The voltage model trains on strings of different lengths** (issue #109). Its bypass-shading test
+  rejected any sample where the trackers sat more than 5% apart in raw volts. Strings of different
+  lengths sit 20–35% apart, so every sample failed and the model never trained (`n = 0` on the reporter's
+  three-string system). Each tracker is now judged against its own reference: the model's prediction
+  once it is ready, before that the tracker's usual share of the slot voltage over its last 48 slots. That
+  share is kept in memory, so a model that is not yet ready waits three slots after a restart before it
+  trains. A string shaded 15% below its own normal is still rejected.
+
+### Changed
+
+- **`tools/backfill_irradiance.py` reads the same 15-minute data the integration collects**
+  (`--source forecast`, the new default), averaged over each half-hour exactly as live. Against what a
+  live install stored, its GHI error was 54 W/m², against 87 W/m² for the ERA5 hourly archive it used
+  before, which is still available as `--source archive`. A new `--weather` flag also replaces cloud
+  cover and temperature on the rows it fills, for installs where Open-Meteo is the weather source.
+- **Documented how to read the history store yourself and what `dc_offmpp_min` holds** (issue #109). The
+  `slot_property` and `slot_site` tables keep scaled integers, so a raw `dc_offmpp_min` of 1752 is 17.52
+  minutes; the `slot_rows` view returns every column in its normal units. Off-MPP minutes at dawn and
+  dusk, when the strings sit near open circuit, are expected and kept on purpose.
 
 ## [1.15.0] - 2026-11-09
 

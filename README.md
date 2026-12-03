@@ -84,7 +84,25 @@ This integration brings that back, on your own hardware. It records your actual-
 
 <a id="whats-new"></a>
 
-## 🆕 What's new in v1.15.0
+## 🆕 What's new in v1.16.0b1
+
+**Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+
+- **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
+- **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
+- **Export-hold step counts (record-only).** Two optional inputs on Step 1, grid power and generation power, let each half-hour count generation steps and how many the grid absorbed, which is how an inverter following the house under an export limit looks, plus cuts, where generation fell and the grid made up the difference. Nothing reads them yet.
+- **Fixed for three or more trackers and for unequal strings** ([issue #109](https://github.com/JimboHamez/ha_solcast_solar_enhanced/issues/109)). The voltage model now judges every tracker, per inverter, and trains when the strings have different lengths. It used to stop at two trackers and never train on unequal strings.
+- **Less work on Home Assistant's event loop.** Each half-hour's sample processing now runs in the background.
+- **Docs:** [reading the history store yourself](#step-2--storage), and why off-MPP minutes show at dawn and dusk ([known limitations](#known-limitations)).
+
+> **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
+
+**Upgrading?** Drop-in over 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+
+[CHANGELOG](CHANGELOG.md#1160b1---2026-12-03) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b1)
+
+<details>
+<summary><b>What landed in v1.15.0</b></summary>
 
 **Stable: a history database about a quarter of the size, a tidier Battery Storage step that reads your sensor correctly, and record-only groundwork for telling inverter curtailment apart from shading.** Tuning and dampening read the same values as before, so **their results don't change**. The code is `v1.15.0b3` plus one fix; if you have been running the beta, that fix is all that's new. Thanks to @BJReplay and @guiguan for testing and traces.
 
@@ -98,6 +116,8 @@ This integration brings that back, on your own hardware. It records your actual-
 **Upgrading from 1.14.0?** Drop-in on Home Assistant 2026.8.0 or later; no Solcast base update is needed. Your settings, history and entities carry over, and the migration runs once at the first start (under half a second on the largest database tested).
 
 [CHANGELOG](CHANGELOG.md#1150---2026-11-09) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.15.0)
+
+</details>
 
 <details>
 <summary><b>What landed in v1.15.0b3</b></summary>
@@ -667,6 +687,8 @@ The wizard has 5 steps (a 6th, **Per-site sensor mapping**, appears only when mo
 
 The store lives at `config/solcast_solar_enhanced.db`. To browse it, point the [sqlite-web add-on](https://github.com/hassio-addons/addon-sqlite-web) at that path.
 
+**Reading the store yourself.** Query the `slot_rows` view, not the tables under it. Since 1.15.0 the `slot_property` and `slot_site` tables keep every value as a scaled integer, and the view divides each one back to its normal unit. For example, a `dc_offmpp_min` of `1752` in `slot_site` is 17.52 minutes, and `slot_rows` returns it as `17.52`. `-1` means unknown in both. Each column's scale is in the [design document's column reference](DESIGN_DOCUMENT.md#column-reference). Until you run `compact_database`, an upgraded store also keeps the old `solcast_data` table, which is already in normal units.
+
 ### Step 3 — Weather & Irradiance
 
 <p align="center">
@@ -959,6 +981,7 @@ Stated plainly, because most of these are consequences of what the data can and 
 - **Per-site forecasts are sometimes apportioned, not measured.** Many base installs don't populate the per-site `detailedForecast` attribute. We fall back to splitting the property-wide forecast by capacity share, but only when the arrays' azimuths agree within 10° — a per-slot capacity split across divergent orientations would invent timing that isn't there. Arrays that fail that test get no per-site forecast, and so no per-site dampening.
 - **Our push and the base's granular dampening are coupled.** Pushing per-site factors switches the base's `site_damp` option on automatically, and un-ticking it is undone by our next 6-hourly push. A global push and a per-site push are mutually destructive, so every push names a site — single-site installs included. The one exception is the fallback when no Solcast site can be discovered, which pushes the base's global hourly values instead.
 - **Curtailment is only detected where an export limit can see it.** A capped interval is recognised from export sitting at the limit, so nothing is detected when no export limit is configured, when no export sensor is mapped, or when the real constraint is something below the configured figure — the inverter's own AC rating, or a dynamic DNSP limit. A zero-export install whose battery fills mid-afternoon is the clearest gap: the output is genuinely capped, and it currently reads as shading ([issue #85](https://github.com/JimboHamez/ha_solcast_solar_enhanced/issues/85)).
+- **Off-MPP minutes count dawn and dusk.** Before the inverter starts tracking and after it stops, every string sits near open circuit with almost no current. That is exactly what `dc_offmpp_min` looks for, so the first and last lit half-hours often show some minutes at very low output. This is left in on purpose: a power or irradiance floor would also hide a real hold at low output. Whatever uses the column later has to require real output in the same slot. Nothing reads it yet.
 - **Battery support is not exercised on live hardware.** The battery read paths are covered by the test suite, but the author's system has no home battery, so they have never run against a real one. Treat battery features as the least-proven part of the integration.
 - **Seasonal queries do a full table scan.** The day-of-year window is a computed expression with no index behind it. Harmless at the sizes a single property produces; noted in the [design document](DESIGN_DOCUMENT.md#roadmap) alongside the retention plan.
 - **One property per Home Assistant instance.** `single_config_entry` is set: there is one base integration, one property and one shared database.
@@ -995,6 +1018,7 @@ Up to 1.14.0 (and the 1.15.0b1 and b2 betas), the history lived in one table. Fr
   ```
 
   Or restore `solcast_solar_enhanced.db.pre-v2.bak`, which is kept for 30 days after compaction (anything recorded since the upgrade is then lost).
+- **From 1.16.0b1 back to 1.15.0** just works. The columns 1.16.0b1 added stay in the file, unread, and are used again when you upgrade.
 - **A new install** starts in the compact format, so the same applies: run `tools/downgrade_v2.py` first if you want 1.14.0 or 1.15.0b2 to see its history.
 - **Installing an older version over a database a newer one wrote** leaves the database untouched: it is opened read-only, nothing is recorded and no dampening is sent, and a repair issue says so. Reinstall the newer version to carry on.
 
