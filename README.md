@@ -740,7 +740,7 @@ Upgrading from 1.14 or earlier: the averaged sensor used to be on Step 1. It has
 | Max cloud % to include | 60 | Dampening ignores records above this (used only when Open-Meteo is off) |
 | Clearness index threshold | 0.75 | Clear-sky gate when Open-Meteo is on (the default): a half-hour counts as clear when `Kt = GHI ÷ clear-sky GHI` is at or above this. More reliable than total cloud %, which over-rejects clear slots with harmless high/mid cloud |
 | Clipping threshold | 0.95 | Fraction of capacity at which clipping is assumed |
-| Grid export limit (kW) | 0 | Tuning excludes records capped at this limit, and dampening scores them neutral rather than as shading; 0 = disabled. Read automatically from the base integration if set. Detection uses the **peak** export within each half hour, not its average, so a slot that was capped for only part of the interval is still recognised — this needs your export sensor to be kept in the recorder (it is, unless you have excluded it) |
+| Grid export limit (kW) | 0 | Tuning excludes records capped at this limit, and dampening scores them neutral rather than as shading; 0 = disabled. A limit above 0 in the base integration is read automatically and takes precedence; the base's default of 0 counts as not set, so the value here applies. Detection uses the **peak** export within each half hour, not its average, so a slot that was capped for only part of the interval is still recognised — this needs your export sensor to be kept in the recorder (it is, unless you have excluded it) |
 
 ### Step 6 — Per-site sensor mapping (multi-site only)
 

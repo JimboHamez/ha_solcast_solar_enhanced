@@ -21,6 +21,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.solcast_solar_enhanced.config_flow import _build_site_schema
 from custom_components.solcast_solar_enhanced.const import (
+    BASE_DOMAIN,
     CONF_AUTO_DAMPENING,
     CONF_AUTO_TUNING,
     CONF_AZIMUTH,
@@ -380,6 +381,16 @@ async def test_do_update_stores_the_curtailment_columns(hass, mock_base_coordina
     assert snapshot["inputs"][CONF_GRID_VOLTAGE_SENSOR] == "sensor.grid_v"
     assert snapshot["total"]["dc_offmpp_min"] == pytest.approx(14.0)
     assert snapshot["site_offmpp_min"] == {"A": pytest.approx(14.0)}
+
+
+async def test_do_update_stamps_the_manual_limit_when_the_base_holds_zero(hass, mock_base_coordinator):
+    """A base entry left at its 0.0 default must not hide the limit set here."""
+    MockConfigEntry(domain=BASE_DOMAIN, options={"site_export_limit": 0.0}, entry_id="base").add_to_hass(hass)
+    coord = _coordinator(hass, {CONF_DB_ENABLED: True, CONF_EXPORT_LIMIT_KW: 5.0})
+
+    await coord._do_update()
+
+    assert coord._db.records[0]["export_limit"] == pytest.approx(5.0)
 
 
 async def test_do_update_unconfigured_inputs_store_their_sentinels(hass, mock_base_coordinator):

@@ -3301,7 +3301,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         return PUSH_FACTOR_COUNT
 
     def _resolve_export_limit(self, opts: dict[str, Any]) -> float:
-        """Export limit in force, in kW: the base's ``site_export_limit``, else the manual option.
+        """Export limit in force, in kW: the base's ``site_export_limit`` when above 0, else the manual option.
 
         0 means no limit is configured. Shared by tuning, dampening and the per-row
         stamp, so all three judge a slot against the same ceiling.
@@ -3317,6 +3317,11 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         Base stores ``site_export_limit`` (historically in Watts). Values above 100
         are treated as Watts and scaled to kW; realistic kW limits are well under
         that. Returns None when unset so the manual option can take over.
+
+        The base writes ``0.0`` into every new entry and allows a limit above 0 only
+        together with an export entity, so 0 is its "unset" and is treated as such.
+        Taking it as the answer shadowed the manual option and stamped every row as
+        unknown on a fresh base install that kept the default.
         """
         try:
             for entry in self.hass.config_entries.async_entries(BASE_DOMAIN):
@@ -3324,6 +3329,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 if raw is None or raw == "":
                     continue
                 limit = float(raw)
+                if limit <= 0:
+                    continue
                 if limit > 100:
                     limit = limit / 1000.0
                 _LOGGER.debug("Base site_export_limit=%s → %.3f kW", raw, limit)
