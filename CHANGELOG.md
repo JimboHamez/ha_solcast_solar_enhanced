@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A base integration left at its default export limit no longer hides the limit set here.** The base
+  stores a site export limit of 0 until you set one, and it accepts a limit only together with an export
+  sensor. Solcast Enhanced took that 0 as the limit in force, so the grid export limit on its own Tuning
+  step was ignored. Every half-hour was then stored with the limit unknown, and tuning and dampening
+  stopped telling an export cap from shading. A 0 in the base now counts as not set, so the limit set
+  here applies. A limit above 0 in the base still takes precedence.
+
 ## [1.16.0b1] - 2026-12-03
 
 **Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for

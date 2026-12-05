@@ -32,6 +32,7 @@ from custom_components.solcast_solar_enhanced.const import (
     CONF_DAMPENING_GATE,
     CONF_DB_ENABLED,
     CONF_DB_RETENTION_DAYS,
+    CONF_EXPORT_LIMIT_KW,
     CONF_LATITUDE,
     CONF_LONGITUDE,
     CONF_OPENMETEO_ENABLED,
@@ -224,6 +225,33 @@ async def test_read_base_export_limit_kw_passthrough(hass, coordinator):
 async def test_read_base_export_limit_unset(hass, coordinator):
     _base_entry(hass, {"site_export_limit": ""})
     assert coordinator._read_base_export_limit() is None
+
+
+@pytest.mark.parametrize("raw", [0.0, 0, "0", "0.0"])
+async def test_read_base_export_limit_zero_is_unset(hass, coordinator, raw):
+    """The base writes 0.0 into every new entry, so 0 is its "unset", not a limit."""
+    _base_entry(hass, {"site_export_limit": raw})
+    assert coordinator._read_base_export_limit() is None
+
+
+async def test_resolve_export_limit_base_zero_falls_back_to_manual(hass, coordinator):
+    """A fresh base install keeps 0.0, and the manual limit must still apply.
+
+    Seen live on 4 Dec 2026: after a reinstall of the base every row was stamped
+    with an unknown limit, although 5 kW was set in this integration.
+    """
+    _base_entry(hass, {"site_export_limit": 0.0})
+    assert coordinator._resolve_export_limit({CONF_EXPORT_LIMIT_KW: 5.0}) == pytest.approx(5.0)
+
+
+async def test_resolve_export_limit_base_wins_when_set(hass, coordinator):
+    _base_entry(hass, {"site_export_limit": 4.0})
+    assert coordinator._resolve_export_limit({CONF_EXPORT_LIMIT_KW: 5.0}) == pytest.approx(4.0)
+
+
+async def test_resolve_export_limit_none_set_is_zero(hass, coordinator):
+    _base_entry(hass, {"site_export_limit": 0.0})
+    assert coordinator._resolve_export_limit({}) == 0.0
 
 
 # ---------------------------------------------------------------------------
