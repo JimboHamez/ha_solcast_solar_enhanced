@@ -84,9 +84,13 @@ This integration brings that back, on your own hardware. It records your actual-
 
 <a id="whats-new"></a>
 
-## 🆕 What's new in v1.16.0b1
+## 🆕 What's new in v1.16.0b2
 
-**Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+**Beta: the export limit set here applies again when the base integration holds 0.** One fix on top of v1.16.0b1, which is otherwise unchanged; everything it brought is listed after it.
+
+- **The grid export limit on [Step 5](#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and it accepts one only together with an export sensor. That 0 used to win, so every half-hour was stored with the limit unknown, and tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
+
+**From v1.16.0b1: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
 
 - **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
 - **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
@@ -97,9 +101,9 @@ This integration brings that back, on your own hardware. It records your actual-
 
 > **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
 
-**Upgrading?** Drop-in over 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+**Upgrading?** Drop-in over 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
 
-[CHANGELOG](CHANGELOG.md#1160b1---2026-12-03) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b1)
+[CHANGELOG](CHANGELOG.md#1160b2---2026-12-05) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b2) · [v1.16.0b1 changelog](CHANGELOG.md#1160b1---2026-12-03)
 
 <details>
 <summary><b>What landed in v1.15.0</b></summary>

@@ -5,7 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.16.0b2] - 2026-12-05
+
+**Beta: the export limit set here applies again when the base integration holds 0.** One fix on top of
+1.16.0b1, which is otherwise unchanged. Drop-in over 1.16.0b1 or 1.15.0, with no database change.
 
 ### Fixed
 
@@ -15,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   step was ignored. Every half-hour was then stored with the limit unknown, and tuning and dampening
   stopped telling an export cap from shading. A 0 in the base now counts as not set, so the limit set
   here applies. A limit above 0 in the base still takes precedence.
+
+### Internal
+
+- **A test pins how a first-time setup reads the Energy dashboard's grid power when it is set as two
+  sensors** (import and export) **or as one inverted sensor.** Home Assistant then builds a grid power sensor
+  of its own, positive while importing, and records it as the grid's power sensor. The suggestion has to
+  offer that one, never a sensor it is built from. The code already did; the test runs Home Assistant's own
+  Energy manager, so a change on its side fails the build.
+- `tools/backfill_irradiance.py`: Semgrep's dynamic-URL warning on its two Open-Meteo requests is suppressed
+  in the source, with the reason. Both URLs are a fixed https Open-Meteo address with encoded coordinates and
+  dates, and the tool never runs inside Home Assistant.
 
 ## [1.16.0b1] - 2026-12-03
 
@@ -2082,6 +2096,10 @@ Housekeeping against the Home Assistant [Integration Quality Scale](https://deve
 - `CREATE TABLE` permission error avoided by checking `information_schema` first.
 - `NumberSelectorConfig` step rejected by HA 2026.x.
 
+[1.16.0b2]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b1...v1.16.0b2
+[1.16.0b1]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.15.0...v1.16.0b1
+[1.15.0]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.15.0b3...v1.15.0
+[1.15.0b3]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.15.0b2...v1.15.0b3
 [1.15.0b2]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.15.0b1...v1.15.0b2
 [1.15.0b1]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.14.0...v1.15.0b1
 [1.14.0]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.14.0b2...v1.14.0
