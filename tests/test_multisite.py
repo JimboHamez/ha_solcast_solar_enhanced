@@ -499,19 +499,19 @@ async def test_per_site_sensors_use_per_array_device(hass, coordinator, mock_con
         SiteTuningRmseSensor,
     )
 
-    from homeassistant.helpers import device_registry as dr
-
-    from custom_components.solcast_solar_enhanced.entity import main_device_info
+    from custom_components.solcast_solar_enhanced.entity import async_register_main_device
+    from tests.device_info import device_info_fields
 
     entry = mock_config_entry
-    main = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **main_device_info(entry))
+    main = async_register_main_device(hass, entry)
     for cls in (SiteOutputSensor, SiteShadingSensor, SiteTunedTiltSensor, SiteAzimuthSensor, SiteTuningRmseSensor):
         sensor = cls(coordinator, entry, "site-a", "Ground")
+        info = device_info_fields(sensor._attr_device_info)
         # Each per-array sensor lands on its own device (entry_id + resource_id),
         # linked back to the main integration device by its registry id.
-        assert (DOMAIN, f"{entry.entry_id}_site-a") in sensor._attr_device_info["identifiers"]
-        assert sensor._attr_device_info["via_device_id"] == main.id
-        assert sensor._attr_device_info["name"] == "Ground"
+        assert (DOMAIN, f"{entry.entry_id}_site-a") in info["identifiers"]
+        assert info["via_device_id"] == main.id
+        assert info["name"] == "Ground"
 
 
 async def test_property_tuning_sensors_hidden_only_in_multisite(hass, coordinator, mock_config_entry):
@@ -523,15 +523,11 @@ async def test_property_tuning_sensors_hidden_only_in_multisite(hass, coordinato
         TuningTiltSensor,
     )
 
-    from homeassistant.helpers import device_registry as dr
-
-    from custom_components.solcast_solar_enhanced.entity import main_device_info
+    from custom_components.solcast_solar_enhanced.entity import async_register_main_device
 
     mock_config_entry.runtime_data = coordinator
     # async_setup_entry in __init__ registers this before the platform loads.
-    dr.async_get(hass).async_get_or_create(
-        config_entry_id=mock_config_entry.entry_id, **main_device_info(mock_config_entry)
-    )
+    async_register_main_device(hass, mock_config_entry)
     captured: list = []
 
     def _add(entities):

@@ -10,17 +10,23 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import ast
+from pathlib import Path
+
 import pytest
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from custom_components.solcast_solar_enhanced import entity as entity_module
 from custom_components.solcast_solar_enhanced.const import DOMAIN
 from custom_components.solcast_solar_enhanced.entity import (
     RestoringSensorEntity,
     SolcastEnhancedEntity,
     SolcastEnhancedSiteEntity,
+    async_register_main_device,
     main_device_info,
 )
+from tests.device_info import device_info_fields
 
 
 def _entry() -> MagicMock:
@@ -36,7 +42,7 @@ def _entry() -> MagicMock:
 def test_unique_id_and_device_identify_the_integration():
     e = SolcastEnhancedEntity(MagicMock(), _entry(), "some_key")
     assert e.unique_id == f"{DOMAIN}_abc123_some_key"
-    assert e.device_info["identifiers"] == {(DOMAIN, "abc123")}
+    assert device_info_fields(e.device_info)["identifiers"] == {(DOMAIN, "abc123")}
 
 
 def test_coordinator_update_refreshes_cache_then_writes_state():
@@ -105,16 +111,15 @@ async def test_site_entity_gets_its_own_device_linked_to_the_main_one(hass, mock
     entry, not merely any string, so the main device is registered for real.
     """
     mock_config_entry.add_to_hass(hass)
-    main = dr.async_get(hass).async_get_or_create(
-        config_entry_id=mock_config_entry.entry_id, **main_device_info(mock_config_entry)
-    )
+    main = async_register_main_device(hass, mock_config_entry)
     e = SolcastEnhancedSiteEntity(SimpleNamespace(hass=hass), mock_config_entry, "site-1", "Ground Array", "site_output")
     entry_id = mock_config_entry.entry_id
+    info = device_info_fields(e.device_info)
     assert e.unique_id == f"{DOMAIN}_{entry_id}_site_output_site-1"
-    assert e.device_info["identifiers"] == {(DOMAIN, f"{entry_id}_site-1")}
-    assert e.device_info["name"] == "Ground Array"
-    assert e.device_info["via_device_id"] == main.id
-    assert "via_device" not in e.device_info
+    assert info["identifiers"] == {(DOMAIN, f"{entry_id}_site-1")}
+    assert info["name"] == "Ground Array"
+    assert info["via_device_id"] == main.id
+    assert "via_device" not in info
 
 
 async def test_site_entity_requires_the_main_device(hass, mock_config_entry):
@@ -122,3 +127,60 @@ async def test_site_entity_requires_the_main_device(hass, mock_config_entry):
     mock_config_entry.add_to_hass(hass)
     with pytest.raises(ValueError):
         SolcastEnhancedSiteEntity(SimpleNamespace(hass=hass), mock_config_entry, "site-1", "Ground", "site_output")
+
+
+# ---------------------------------------------------------------------------
+# Main device registration (DeviceInfo is a dataclass from HA 2026.12)
+# ---------------------------------------------------------------------------
+
+
+async def test_main_device_is_registered_as_main_device_info_describes(hass, mock_config_entry):
+    """The registry entry and the entities' ``DeviceInfo`` describe the same device."""
+    mock_config_entry.add_to_hass(hass)
+    device = async_register_main_device(hass, mock_config_entry)
+    info = device_info_fields(main_device_info(mock_config_entry))
+    assert info == {
+        "identifiers": device.identifiers,
+        "name": device.name,
+        "manufacturer": device.manufacturer,
+        "model": device.model,
+        "entry_type": device.entry_type,
+    }
+
+
+async def test_main_device_registration_does_not_unpack_device_info(hass, mock_config_entry, monkeypatch):
+    """Unpacking a ``DeviceInfo`` is deprecated from HA 2026.12 and stops working in 2027.12.
+
+    The test pin predates 2026.12, so a ``DeviceInfo`` stand-in that refuses dict-style
+    access plays the dataclass. Registration must not touch it.
+    """
+
+    class _DataclassDeviceInfo:
+        def __init__(self, **fields):
+            self.__dict__.update(fields)
+
+        def keys(self):
+            raise AssertionError("DeviceInfo unpacked")
+
+        def __getitem__(self, key):
+            raise AssertionError(f"DeviceInfo[{key!r}] read")
+
+    monkeypatch.setattr(entity_module, "DeviceInfo", _DataclassDeviceInfo)
+    mock_config_entry.add_to_hass(hass)
+    device = async_register_main_device(hass, mock_config_entry)
+    assert device.identifiers == {(DOMAIN, mock_config_entry.entry_id)}
+
+
+def test_no_device_info_is_unpacked_in_the_component():
+    """No ``**`` unpacking of a ``DeviceInfo`` anywhere: the registry takes the fields one by one."""
+    root = Path(__file__).parents[1] / "custom_components" / DOMAIN
+    offenders = []
+    for path in sorted(root.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call):
+                for kw in node.keywords:
+                    text = ast.unparse(kw.value) if kw.arg is None else ""
+                    if "device_info" in text.lower() or "deviceinfo" in text.lower():
+                        offenders.append(f"{path.name}:{node.lineno} **{text}")
+    assert offenders == []
+
