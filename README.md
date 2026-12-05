@@ -52,6 +52,7 @@ It adds:
   - [Step 6 — Per-site sensor mapping](#step-6--per-site-sensor-mapping-multi-site-only)
 - [How it works](#how-it-works)
   - [Granular dampening](#about-the-base-integrations-granular-dampening-setting)
+  - [Solcast PV Forecast's automatic dampening](#solcast-pv-forecasts-own-automatic-dampening)
   - [Multi-site](#multi-site)
 - [Sensors](#sensors)
   - [Per-site sensors](#per-site-sensors-multi-site-only)
@@ -84,9 +85,14 @@ This integration brings that back, on your own hardware. It records your actual-
 
 <a id="whats-new"></a>
 
-## 🆕 What's new in v1.16.0b1
+## 🆕 What's new in v1.16.0b2
 
-**Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+**Beta: the export limit set here applies again when the base integration holds 0, and a repair issue tells you when Solcast PV Forecast's own automatic dampening is blocking ours.** Two changes on top of v1.16.0b1, which is otherwise unchanged; everything it brought is listed after them.
+
+- **The grid export limit on [Step 5](#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and it accepts one only together with an export sensor. That 0 used to win, so every half-hour was stored with the limit unknown, and tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
+- **A repair issue when Solcast PV Forecast's automatic dampening blocks ours.** While it's on, Solcast PV Forecast refuses dampening from any other integration, and until now that showed only as one line in the log. A repair issue now explains it and how to choose. Turn it off there and this integration sends its factors at its next half-hourly update, not up to six hours later. Translated into all 11 languages. The README also [lists the Solcast PV Forecast versions this integration is checked against](#compatibility).
+
+**From v1.16.0b1: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
 
 - **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
 - **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
@@ -97,9 +103,9 @@ This integration brings that back, on your own hardware. It records your actual-
 
 > **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
 
-**Upgrading?** Drop-in over 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+**Upgrading?** Drop-in over 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
 
-[CHANGELOG](CHANGELOG.md#1160b1---2026-12-03) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b1)
+[CHANGELOG](CHANGELOG.md#1160b2---2026-12-05) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b2) · [v1.16.0b1 changelog](CHANGELOG.md#1160b1---2026-12-03)
 
 <details>
 <summary><b>What landed in v1.15.0</b></summary>
@@ -757,7 +763,7 @@ This page appears only for multi-array systems — a single-array system relies 
 
 See [Multi-site](#multi-site) for how shared inverters are split between arrays.
 
-> **Heads up:** the base integration's own **automatic dampening** must be **disabled** (Solcast PV Forecast → Configure). While it's on, the base rejects manual dampening, so this integration can't apply its factors — it detects this, skips the push, and logs a warning.
+> **Heads up:** the base integration's own **automatic dampening** must be **disabled** (Solcast PV Forecast → Configure). While it's on, the base rejects manual dampening, so this integration can't apply its factors. It detects this, skips the push and raises a repair issue: see [Solcast PV Forecast's own automatic dampening](#solcast-pv-forecasts-own-automatic-dampening).
 
 ---
 
@@ -786,7 +792,18 @@ The Solcast PV Forecast integration has a **granular dampening** option (its `si
 - **The base's hourly values are left as they are.** This integration writes them only when it finds no Solcast site to push to. Otherwise it never changes them, so hourly dampening you set by hand is kept. While granular dampening is on the base ignores those values, so hand-set ones stop applying. They apply again if you turn **Auto dampening** off here and clear granular dampening in Solcast PV Forecast. A single-site install upgraded from 1.12 or earlier may still hold that release's last hourly curve. To clear it, see [Removing the integration](#removing-the-integration). 1.13.0 to 1.14.0b1 reset those values to `1.0` on the first cycle. That reset could not tell its own curve from one you set by hand, so it was removed.
 - **Sites you haven't configured here get no dampening at all.** Once granular is on, a Solcast site absent from that file receives a flat `1.0` — it does *not* inherit the base's traditional hourly values. So if you add a third array in Solcast, configure it here too, or it'll silently run undampened.
 
-Turning the base's own **automatic dampening** on is a separate matter: it makes the base reject manual `set_dampening` calls outright, so this integration detects that and skips pushing entirely (it logs a warning). Turn the base's auto-dampening off if you want this integration to drive dampening.
+Turning the base's own **automatic dampening** on is a separate matter, covered next.
+
+### Solcast PV Forecast's own automatic dampening
+
+Solcast PV Forecast has a dampening model of its own, its **automatic dampening** option. The two don't run together. While it's on, Solcast PV Forecast refuses dampening from any other integration, so the factors this integration measures from your own history never reach your forecast.
+
+When this integration finds it on, it skips its push and raises a **repair issue** that says so, instead of failing quietly. Pick one:
+
+- **To use this integration's dampening,** turn automatic dampening off in Solcast PV Forecast's options. That empties its dampening table, so this integration sends its factors at its next half-hourly update rather than waiting for the six-hourly run, and the repair issue clears.
+- **To keep Solcast PV Forecast's,** turn **Auto dampening** off in this integration's [Step 5](#step-5--pv-tuning--dampening). The repair issue clears, and history, tuning and the sensors carry on as before.
+
+Which Solcast PV Forecast versions this integration is checked against is listed under [Compatibility](#compatibility).
 
 ### Multi-site
 
@@ -954,7 +971,7 @@ logger:
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| **Dampening seems to have no effect** | The base integration's *automatic dampening* is on — it rejects manual `set_dampening`, so we skip the push entirely | Turn automatic dampening off in the base integration's options |
+| **Dampening seems to have no effect** | The base integration's *automatic dampening* is on — it rejects manual `set_dampening`, so we skip the push entirely | Turn automatic dampening off in the base integration's options. A repair issue says when this is the cause; see [Solcast PV Forecast's own automatic dampening](#solcast-pv-forecasts-own-automatic-dampening) |
 | **…still no effect** | A pre-existing `all` key in the base's granular dampening file shadows every per-site key | Check the repair issues — we detect this and raise one. Clear the `all` entry (a global `set_dampening` call, or the base's own UI) and our next push will land |
 | **Dampening factors are all 1.0** | Not enough history yet. The blend ramps from a neutral 1.0 toward the measured ratio as quality-weighted records accumulate | Check `hour_NN_alpha` and `hour_NN_quality_records` in the *Dampening Hours with DB Data* attributes, or `alpha` on *Current Hour Dampening*. In winter, or after a database reset, this legitimately takes weeks |
 | **Shading sensor shows a real loss but the pushed factors stay near 1.0** | Before 1.10.3, two defects held the confidence weight `alpha` low: the average-quality term fell as history grew, and the seasonal window was permanently half-empty on a first-year install | Update to 1.10.3. `alpha` should rise substantially and the curve should deepen — the *measured* ratio was always right, only the amount applied was wrong. Compare `hour_NN_alpha` in the *Dampening Hours with DB Data* attributes before and after |
@@ -1055,6 +1072,11 @@ See the [design document](DESIGN_DOCUMENT.md#roadmap) for the full plan and the 
 | Python | 3.14.2+ (what Home Assistant 2026.8 requires) |
 | Storage | stdlib `sqlite3` — no install |
 | numpy | PV tuning — 1.21.0+ (ships with Home Assistant) |
+| Solcast PV Forecast (base integration) | 4.5.2 to 4.7.0 checked |
+
+**Solcast PV Forecast versions.** This integration relies on four parts of Solcast PV Forecast: its rooftop sensors, to find your sites; the detailed forecast on its forecast sensor; the undampened forecast from its `query_forecast_data` action; and its `set_dampening` action, with the per-site dampening file behind it. Each release from 4.5.2 to 4.7.0 has been checked against those four, and the maintainer's own system runs 4.5.2. A later release will usually work too, but it hasn't been checked until it's listed here. If dampening stops landing after you update Solcast PV Forecast, see [Troubleshooting](#troubleshooting) and open an issue.
+
+Features Solcast PV Forecast adds that overlap this integration aren't supported alongside it. Its automatic dampening is one: see [Solcast PV Forecast's own automatic dampening](#solcast-pv-forecasts-own-automatic-dampening).
 
 ---
 

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant import config_entries
+from homeassistant.components.energy.data import async_get_manager
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, MockModule, mock_integration
@@ -312,6 +313,48 @@ async def test_async_suggest_inputs_end_to_end(hass) -> None:
         CONF_MPPT1_VOLTAGE_SENSOR: v1,
         CONF_MPPT1_CURRENT_SENSOR: i1,
     }
+
+
+@pytest.mark.parametrize(
+    ("power_config", "net_sensor"),
+    [
+        (
+            {"stat_rate_from": "sensor.grid_import_w", "stat_rate_to": "sensor.grid_export_w"},
+            "sensor.energy_grid_grid_import_w_grid_export_w_net_power",
+        ),
+        ({"stat_rate_inverted": "sensor.grid_export_positive_w"}, "sensor.grid_export_positive_w_inverted"),
+    ],
+    ids=["two_sensors", "inverted"],
+)
+async def test_grid_power_is_the_energy_net_sensor(hass, power_config: dict[str, str], net_sensor: str) -> None:
+    """A two-sensor or inverted grid power config suggests the sensor HA builds from it.
+
+    Runs the real Energy manager. For those configs Home Assistant writes the grid's
+    ``stat_rate`` as a power sensor of its own (import minus export, positive while
+    importing), the sign the grid power input expects with its toggle off. Reading
+    ``power_config`` instead would offer an import-only or an export-positive sensor,
+    or nothing.
+    """
+    hass.config.components.add("energy")
+    manager = await async_get_manager(hass)
+    await manager.async_update(
+        {
+            "energy_sources": [
+                {
+                    "type": "grid",
+                    "stat_energy_from": "sensor.grid_import_kwh",
+                    "stat_energy_to": "sensor.grid_export_kwh",
+                    "power_config": power_config,
+                }
+            ]
+        }
+    )
+    assert manager.data is not None
+    assert manager.data["energy_sources"][0]["stat_rate"] == net_sensor
+    for entity_id in (net_sensor, *power_config.values()):
+        hass.states.async_set(entity_id, "0", {"unit_of_measurement": "W"})
+    got = await async_suggest_inputs(hass)
+    assert got[CONF_GRID_POWER_SENSOR] == net_sensor
 
 
 async def test_async_suggest_inputs_never_raises(hass) -> None:

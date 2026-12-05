@@ -422,6 +422,10 @@ BASE_GRANULAR_ALL_KEY = "all"
 PUSH_FACTOR_COUNT = 48
 HOURLY_FACTOR_COUNT = 24
 ISSUE_GRANULAR_CONFLICT = "granular_dampening_conflict"
+# Raised while the base's own automatic dampening is on: the base then refuses a manual
+# set_dampening, so nothing this integration computes reaches the forecast. Cleared, and
+# the blocked push retried, on the first update after it is turned off.
+ISSUE_BASE_AUTO_DAMPEN = "base_auto_dampening"
 # Legacy repair-issue id, deleted on unload so a pre-1.10.0b8 "dampening gated"
 # issue does not linger in the UI after the gate became advisory.
 ISSUE_DAMPENING_GATED_LEGACY = "dampening_gated"
