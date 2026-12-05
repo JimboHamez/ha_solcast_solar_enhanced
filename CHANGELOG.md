@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.16.0b2] - 2026-12-05
 
-**Beta: the export limit set here applies again when the base integration holds 0.** One fix on top of
-1.16.0b1, which is otherwise unchanged. Drop-in over 1.16.0b1 or 1.15.0, with no database change.
+**Beta: the export limit set here applies again when the base integration holds 0, and a repair issue says
+when the base's own automatic dampening blocks ours.** Two changes on top of 1.16.0b1, which is otherwise
+unchanged. Drop-in over 1.16.0b1 or 1.15.0, with no database change.
+
+### Added
+
+- **A repair issue when the base's automatic dampening blocks the push.** While Solcast PV Forecast's
+  automatic dampening is on, it refuses `set_dampening` from any other integration, so nothing this
+  integration measures reaches the forecast. That used to show only as one warning in the log. It now raises
+  the `base_auto_dampening` repair issue, which explains the two ways out: turn automatic dampening off
+  there, or turn **Auto dampening** off here. It clears by itself once either is done. Translated into all
+  11 languages.
 
 ### Fixed
 
@@ -18,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   step was ignored. Every half-hour was then stored with the limit unknown, and tuning and dampening
   stopped telling an export cap from shading. A 0 in the base now counts as not set, so the limit set
   here applies. A limit above 0 in the base still takes precedence.
+
+### Changed
+
+- **A push the base's automatic dampening blocked goes out as soon as it can.** Turning it off empties the
+  base's dampening table, so the forecast ran with no dampening at all until this integration's next
+  six-hourly run. The first half-hourly update after it is turned off now pushes straight away.
+- **The README lists the Solcast PV Forecast versions this integration is checked against** (4.5.2 to
+  4.7.0) and the four parts of it this integration relies on, and says plainly that the base's automatic
+  dampening and this integration's can't run together.
 
 ### Internal
 

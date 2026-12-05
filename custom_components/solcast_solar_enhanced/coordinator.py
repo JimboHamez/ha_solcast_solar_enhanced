@@ -101,6 +101,7 @@ from .const import (
     GATE_LOW_SUN_ELEVATION,
     HALF_HOUR_REFRESH_OFFSET_SECONDS,
     HOURLY_FACTOR_COUNT,
+    ISSUE_BASE_AUTO_DAMPEN,
     ISSUE_CAPACITY_LOOKS_DC,
     ISSUE_DAMPENING_GATED_LEGACY,
     ISSUE_GRANULAR_CONFLICT,
@@ -442,7 +443,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # untranslated ``detailedForecast`` attribute instead. Re-resolved if the
         # cached entity disappears.
         self._base_forecast_entity_id: str | None = None
-        self._auto_dampen_warned: bool = False
+        # The last dampening run found the base's automatic dampening on and pushed nothing.
+        self._base_auto_dampen_blocked: bool = False
         # Latest captured per-MPPT DC telemetry (Phase 2), surfaced on a diagnostic
         # sensor so users can confirm their string sensors are wired and data is
         # landing. None until a cycle with DC sensors configured runs.
@@ -604,6 +606,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # Retire the pre-1.10.0b8 'dampening gated' issue if one is still open.
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE_DAMPENING_GATED_LEGACY)
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE_GRANULAR_CONFLICT)
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_BASE_AUTO_DAMPEN)
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE_CAPACITY_LOOKS_DC)
         ir.async_delete_issue(self.hass, DOMAIN, ISSUE_SCHEMA_TOO_NEW)
 
@@ -956,12 +959,10 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
             await self._run_shading_advisory(opts)
             self._last_shading_ts = float(now_epoch)
 
-        # Dampening (every 6 hours)
-        if opts.get(CONF_AUTO_DAMPENING, True):
-            elapsed_damp = now_epoch - self._last_dampening_ts
-            if elapsed_damp >= DAMPENING_INTERVAL_HOURS * 3600:
-                await self._run_dampening(opts, now_epoch, lat, lon)
-                self._last_dampening_ts = float(now_epoch)
+        # Dampening (every 6 hours, or as soon as a blocked push can go through)
+        if opts.get(CONF_AUTO_DAMPENING, True) and self._dampening_due(now_epoch):
+            await self._run_dampening(opts, now_epoch, lat, lon)
+            self._last_dampening_ts = float(now_epoch)
 
         # Per-cycle summary — the at-a-glance "is it working?" line. One row per
         # half-hour update when debug logging is enabled for the component.
@@ -1293,16 +1294,25 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # Nothing reaches the base this cycle, so no target counts as pushed.
             self._dampening_pushed.clear()
             self._orientation_advisory_targets.clear()
-            if not self._auto_dampen_warned:
+            if not self._base_auto_dampen_blocked:
                 _LOGGER.warning(
                     "Base integration has automatic dampening enabled — skipping "
                     "dampening push. Turn off 'automatic dampening' in the Solcast "
                     "PV Forecast integration to let Solcast Solar Enhanced apply its "
                     "factors (or disable auto dampening here)."
                 )
-                self._auto_dampen_warned = True
+            self._base_auto_dampen_blocked = True
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_BASE_AUTO_DAMPEN,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_BASE_AUTO_DAMPEN,
+            )
             return
-        self._auto_dampen_warned = False
+        self._base_auto_dampen_blocked = False
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_BASE_AUTO_DAMPEN)
 
         # Orientation-divergence check — **advisory only**. When a tuned orientation
         # disagrees materially with the configured one, warn (log + repair issue) but
@@ -3149,6 +3159,24 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=UTC)
         return dt.timestamp()
+
+    def _dampening_due(self, now_epoch: int) -> bool:
+        """Whether the dampening run is due this update.
+
+        Due once ``DAMPENING_INTERVAL_HOURS`` have passed, and also on the first update
+        after the base's automatic dampening is turned off while it was blocking our
+        push: turning it off empties the base's dampening table, so waiting out the
+        interval would leave the forecast undampened for up to six hours.
+
+        Args:
+            now_epoch: The current update's period end, in epoch seconds.
+
+        Returns:
+            True when ``_run_dampening`` should run now.
+        """
+        if self._base_auto_dampen_blocked and not self._read_base_auto_dampen():
+            return True
+        return now_epoch - self._last_dampening_ts >= DAMPENING_INTERVAL_HOURS * 3600
 
     def _read_base_auto_dampen(self) -> bool:
         """True if the base integration's automatic dampening is enabled.

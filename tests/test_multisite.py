@@ -971,7 +971,7 @@ async def test_run_dampening_skips_push_when_base_auto_dampen(hass, coordinator,
 
     await coordinator._run_dampening({}, 1_000_000, -37.9, 145.0)
     assert pushed == []  # push skipped
-    assert coordinator._auto_dampen_warned is True
+    assert coordinator._base_auto_dampen_blocked is True
 
 
 # ---------------------------------------------------------------------------
