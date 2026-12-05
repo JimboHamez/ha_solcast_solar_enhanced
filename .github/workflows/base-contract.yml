@@ -1,0 +1,62 @@
+name: Base release check
+
+# Checks the latest Solcast PV Forecast release (BJReplay/ha-solcast-solar) against
+# the parts of it this integration relies on: its rooftop sensors, the detailed
+# forecast, the undampened query_forecast_data, and set_dampening with the per-site
+# dampening table behind it. See tools/check_base_contract.py. It fails when one of
+# them changed, and when a release is newer than the range the README's
+# Compatibility table lists as checked, so a new base release is noticed the day
+# after it ships. Not a required check: it never blocks a merge.
+
+on:
+  schedule:
+    - cron: "17 20 * * *" # 07:17 AEDT, 06:17 AEST
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Base tag to check (leave empty for the latest release)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - tools/check_base_contract.py
+      - .github/workflows/base-contract.yml
+      - README.md
+
+# Reads two public repositories; writes nothing.
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: base contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find the base release
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.ref }}
+        run: |
+          tag="${REQUESTED:-$(gh api repos/BJReplay/ha-solcast-solar/releases/latest --jq .tag_name)}"
+          if [[ ! "$tag" =~ ^v?[0-9]+(\.[0-9]+)*[a-z0-9.]*$ ]]; then
+            echo "::error::Not a release tag: $tag"
+            exit 1
+          fi
+          echo "Checking Solcast PV Forecast $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: BJReplay/ha-solcast-solar
+          ref: ${{ steps.base.outputs.tag }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Check the contract
+        # Standard library only, and it parses the base's source without running it.
+        run: python -I tools/check_base_contract.py base --readme README.md
