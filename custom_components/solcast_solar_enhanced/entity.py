@@ -21,10 +21,13 @@ from .const import DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
 
     from .coordinator import SolcastEnhancedCoordinator
 
 MANUFACTURER = "JimboHamez"
+MAIN_DEVICE_MODEL = "Solcast Solar Enhanced Integration"
+MAIN_DEVICE_NAME = "Solcast Solar Enhanced"
 
 
 def main_device_info(entry: ConfigEntry) -> DeviceInfo:
@@ -41,9 +44,36 @@ def main_device_info(entry: ConfigEntry) -> DeviceInfo:
     """
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name="Solcast Solar Enhanced",
+        name=MAIN_DEVICE_NAME,
         manufacturer=MANUFACTURER,
-        model="Solcast Solar Enhanced Integration",
+        model=MAIN_DEVICE_MODEL,
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+@callback
+def async_register_main_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry:
+    """Register the entry's main device, with the fields ``main_device_info`` describes.
+
+    The fields go to the registry one by one rather than by unpacking a ``DeviceInfo``.
+    Home Assistant 2026.12 made ``DeviceInfo`` a dataclass, and unpacking one is
+    deprecated (it stops working in 2027.12). Its replacement,
+    ``async_get_or_create_from_info``, does not exist before 2026.12, and the minimum
+    supported version is 2026.8.
+
+    Args:
+        hass: The Home Assistant instance.
+        entry: The config entry that owns the device.
+
+    Returns:
+        The registered device.
+    """
+    return dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=MAIN_DEVICE_NAME,
+        manufacturer=MANUFACTURER,
+        model=MAIN_DEVICE_MODEL,
         entry_type=DeviceEntryType.SERVICE,
     )
 
