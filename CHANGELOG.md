@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **No more deprecation warning about `DeviceInfo` on Home Assistant 2026.12.** Home Assistant 2026.12 made
+  `DeviceInfo` a dataclass and logs a warning when an integration unpacks one, which the main device's
+  registration at start-up did. It would have stopped working in 2027.12. The device is now registered
+  with its fields passed one by one, which works the same on every supported version from 2026.8.
+
 ### Internal
 
 - **A daily check against the newest Solcast PV Forecast release.** `tools/check_base_contract.py` reads a
