@@ -14,6 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registration at start-up did. It would have stopped working in 2027.12. The device is now registered
   with its fields passed one by one, which works the same on every supported version from 2026.8.
 
+### Internal
+
+- **A daily check against the newest Solcast PV Forecast release.** `tools/check_base_contract.py` reads a
+  checkout of the base integration's source and checks the parts of it this integration relies on: its
+  rooftop sensors' attributes, the detailed forecast's attribute and slot keys, the `query_forecast_data`
+  action's fields and data-only response, the `set_dampening` action's fields and the per-site switch it
+  flips, the option keys read beside it, the `all` key and the runtime path to the dampening table. It
+  then compares the release with the range the README lists as checked. A scheduled workflow runs it
+  every morning, so a change to any of those, or a release not yet listed, shows up the day after it
+  ships. It parses the source without running it and needs only Python. Against the real releases,
+  4.5.2 to 4.7.0 pass and 4.4.x fails, since per-site dampening came later. It is not a merge gate.
+
 ## [1.16.0b2] - 2026-12-05
 
 **Beta: the export limit set here applies again when the base integration holds 0, and a repair issue says
