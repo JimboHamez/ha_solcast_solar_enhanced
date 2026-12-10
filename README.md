@@ -85,9 +85,13 @@ This integration brings that back, on your own hardware. It records your actual-
 
 <a id="whats-new"></a>
 
-## 🆕 What's new in v1.16.0b2
+## 🆕 What's new in v1.16.0b3
 
-**Beta: the export limit set here applies again when the base integration holds 0, and a repair issue tells you when Solcast PV Forecast's own automatic dampening is blocking ours.** Two changes on top of v1.16.0b1, which is otherwise unchanged; everything it brought is listed after them.
+**Beta: no more `DeviceInfo` deprecation warning on Home Assistant 2026.12.** One fix on top of v1.16.0b2, which is otherwise unchanged; everything v1.16.0b2 and v1.16.0b1 brought is listed after it.
+
+- **Home Assistant 2026.12 no longer logs a deprecation warning about this integration's device.** 2026.12 changed how a device's details are passed in, and warns when an integration uses the old way, as this one did when it registered its main device at start-up. The old way stops working in Home Assistant 2027.12. The device is now registered the new way, which works the same on every supported version from 2026.8. Your devices, entities and history are unchanged.
+
+**From v1.16.0b2: the export limit set here applies again when the base integration holds 0, and a repair issue tells you when Solcast PV Forecast's own automatic dampening is blocking ours.**
 
 - **The grid export limit on [Step 5](#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and it accepts one only together with an export sensor. That 0 used to win, so every half-hour was stored with the limit unknown, and tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
 - **A repair issue when Solcast PV Forecast's automatic dampening blocks ours.** While it's on, Solcast PV Forecast refuses dampening from any other integration, and until now that showed only as one line in the log. A repair issue now explains it and how to choose. Turn it off there and this integration sends its factors at its next half-hourly update, not up to six hours later. Translated into all 11 languages. The README also [lists the Solcast PV Forecast versions this integration is checked against](#compatibility).
@@ -103,9 +107,9 @@ This integration brings that back, on your own hardware. It records your actual-
 
 > **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
 
-**Upgrading?** Drop-in over 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+**Upgrading?** Drop-in over 1.16.0b2, 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b2 or 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
 
-[CHANGELOG](CHANGELOG.md#1160b2---2026-12-05) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b2) · [v1.16.0b1 changelog](CHANGELOG.md#1160b1---2026-12-03)
+[CHANGELOG](CHANGELOG.md#1160b3---2026-12-11) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b3) · [v1.16.0b2 changelog](CHANGELOG.md#1160b2---2026-12-05) · [v1.16.0b1 changelog](CHANGELOG.md#1160b1---2026-12-03)
 
 <details>
 <summary><b>What landed in v1.15.0</b></summary>
