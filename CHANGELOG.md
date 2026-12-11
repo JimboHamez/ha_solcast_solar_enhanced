@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The README is a quarter of its old length.** It now covers getting started: what the integration does,
+  what's new, what you need, installing it and a one-line summary of each setup step. The rest moved, unchanged,
+  into guides under `docs/`: the configuration reference, entities and actions, examples, troubleshooting and
+  known limitations, standalone tools, the release history and the quality scale. The README's new
+  **Documentation** section lists them, and links to the sections that moved still land there.
+
 ## [1.16.0] - 2026-12-11
 
 > Stable. Promotes `1.16.0b3` unchanged. A failed Open-Meteo request no longer stores the last reading as
