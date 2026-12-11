@@ -5,6 +5,48 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.0] - 2026-12-11
+
+> Stable. Promotes `1.16.0b3` unchanged. A failed Open-Meteo request no longer stores the last reading as
+> the current weather, and the half-hours an outage missed are filled back in; a first-time setup pre-fills
+> inputs Home Assistant already knows; the export limit set here applies again when the base integration
+> holds 0; and more record-only groundwork starts telling an inverter holding back apart from shading.
+> **Tuning and dampening work as before**, except that the filled half-hours can count again.
+
+Everything below shipped in `1.16.0b1` to `1.16.0b3`; those entries are kept intact underneath and have the
+full detail. This entry is the summary for anyone upgrading from **1.15.0**.
+
+- **Weather that can't go stale** (b1). Without an OpenWeatherMap key, a failed Open-Meteo request now reads
+  as unknown instead of leaving the last reading in place. The next request that succeeds fills every
+  daylight half-hour of the last 48 hours stored without irradiance, and a timeout, connection error or
+  server error is retried once.
+- **A first-time setup pre-fills inputs Home Assistant already knows** (b1): the Energy dashboard's solar
+  and grid sensors, and a Fronius inverter's MPPT sensors. Options and Reconfigure never pre-fill.
+- **The export limit set here applies again when the base integration holds 0** (b2), its default until a
+  limit is set there. A limit above 0 in the base still takes precedence.
+- **A repair issue when the base's automatic dampening blocks the push** (b2), and the push goes out on the
+  first update after it is turned off. The README lists the Solcast PV Forecast versions this integration
+  is checked against (4.5.2 to 4.7.0).
+- **Export-hold step counts, record-only** (b1): `gen_steps`, `held_steps`, `regulated_steps` and
+  `cut_steps` each half-hour, from two optional Step 1 inputs (grid power and generation power), with a
+  toggle for a grid sensor that reads export as positive. Nothing reads them yet.
+- **The voltage model judges every tracker, per inverter, and trains on strings of different lengths**
+  (b1, issue #109).
+- **The per-slot sample work runs off Home Assistant's event loop** (b1).
+- **No `DeviceInfo` deprecation warning on Home Assistant 2026.12** (b3). The old way stops working in
+  2027.12.
+- **`tools/backfill_irradiance.py`** reads the same 15-minute data the integration collects by default, and
+  `--weather` fills cloud cover and temperature too (b1).
+
+> **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you
+> upgraded from 1.14.0 or earlier and haven't run `compact_database`), 1.17.0 compacts it at the restart
+> that installs it, after the same check `compact_database` makes: the last seven days must agree in both
+> formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database`
+> action. After compacting, going back to 1.14.0 needs `tools/downgrade_v2.py`.
+
+Upgrading from 1.15.0 needs no migration: the new columns are added at start-up, and going back to 1.15.0
+leaves them in place, unread.
+
 ## [1.16.0b3] - 2026-12-11
 
 **Beta: no more `DeviceInfo` deprecation warning on Home Assistant 2026.12.** One fix on top of 1.16.0b2,
@@ -2139,6 +2181,7 @@ Housekeeping against the Home Assistant [Integration Quality Scale](https://deve
 - `CREATE TABLE` permission error avoided by checking `information_schema` first.
 - `NumberSelectorConfig` step rejected by HA 2026.x.
 
+[1.16.0]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b3...v1.16.0
 [1.16.0b3]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b2...v1.16.0b3
 [1.16.0b2]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b1...v1.16.0b2
 [1.16.0b1]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.15.0...v1.16.0b1
