@@ -85,18 +85,57 @@ This integration brings that back, on your own hardware. It records your actual-
 
 <a id="whats-new"></a>
 
-## 🆕 What's new in v1.16.0b3
+## 🆕 What's new in v1.16.0
 
-**Beta: no more `DeviceInfo` deprecation warning on Home Assistant 2026.12.** One fix on top of v1.16.0b2, which is otherwise unchanged; everything v1.16.0b2 and v1.16.0b1 brought is listed after it.
+**Stable: weather that can't go stale, inputs suggested on first setup, the export limit set here honoured again, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. The code is v1.16.0b3 unchanged, so if you've been running the beta there's nothing new. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+
+- **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
+- **The grid export limit on [Step 5](#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and that 0 used to win, so tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
+- **A repair issue when Solcast PV Forecast's automatic dampening blocks ours.** While it's on, Solcast PV Forecast refuses dampening from any other integration. The repair issue explains how to choose, and once you turn it off there this integration sends its factors at its next half-hourly update. The README also [lists the Solcast PV Forecast versions this integration is checked against](#compatibility).
+- **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
+- **Export-hold step counts (record-only).** Two optional inputs on Step 1, grid power and generation power, let each half-hour count generation steps and how many the grid absorbed, which is how an inverter following the house under an export limit looks, plus cuts, where generation fell and the grid made up the difference. Nothing reads them yet.
+- **Fixed for three or more trackers and for unequal strings** ([issue #109](https://github.com/JimboHamez/ha_solcast_solar_enhanced/issues/109)). The voltage model now judges every tracker, per inverter, and trains when the strings have different lengths. It used to stop at two trackers and never train on unequal strings.
+- **Less work on Home Assistant's event loop.** Each half-hour's sample processing now runs in the background.
+- **No deprecation warning about this integration's device on Home Assistant 2026.12.** The main device is now registered the way 2026.12 expects; the old way stops working in 2027.12. Your devices, entities and history are unchanged.
+- **Docs:** [reading the history store yourself](#step-2--storage), and why off-MPP minutes show at dawn and dusk ([known limitations](#known-limitations)).
+
+> **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
+
+**Upgrading from 1.15.0?** Drop-in on Home Assistant 2026.8.0 or later; no Solcast base update is needed. Your settings, history and entities carry over. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. From any 1.16.0 beta nothing in the database changes.
+
+[CHANGELOG](CHANGELOG.md#1160---2026-12-11) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0)
+
+<details>
+<summary><b>What landed in v1.16.0b3</b></summary>
+
+**Beta: no more `DeviceInfo` deprecation warning on Home Assistant 2026.12.** One fix on top of v1.16.0b2, which is otherwise unchanged.
 
 - **Home Assistant 2026.12 no longer logs a deprecation warning about this integration's device.** 2026.12 changed how a device's details are passed in, and warns when an integration uses the old way, as this one did when it registered its main device at start-up. The old way stops working in Home Assistant 2027.12. The device is now registered the new way, which works the same on every supported version from 2026.8. Your devices, entities and history are unchanged.
 
-**From v1.16.0b2: the export limit set here applies again when the base integration holds 0, and a repair issue tells you when Solcast PV Forecast's own automatic dampening is blocking ours.**
+**Upgrading?** Drop-in over 1.16.0b2, 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b2 or 1.16.0b1 nothing in the database changes. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+
+[CHANGELOG](CHANGELOG.md#1160b3---2026-12-11) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b3)
+
+</details>
+
+<details>
+<summary><b>What landed in v1.16.0b2</b></summary>
+
+**Beta: the export limit set here applies again when the base integration holds 0, and a repair issue tells you when Solcast PV Forecast's own automatic dampening is blocking ours.** Two changes on top of v1.16.0b1, which is otherwise unchanged.
 
 - **The grid export limit on [Step 5](#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and it accepts one only together with an export sensor. That 0 used to win, so every half-hour was stored with the limit unknown, and tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
 - **A repair issue when Solcast PV Forecast's automatic dampening blocks ours.** While it's on, Solcast PV Forecast refuses dampening from any other integration, and until now that showed only as one line in the log. A repair issue now explains it and how to choose. Turn it off there and this integration sends its factors at its next half-hourly update, not up to six hours later. Translated into all 11 languages. The README also [lists the Solcast PV Forecast versions this integration is checked against](#compatibility).
 
-**From v1.16.0b1: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+**Upgrading?** Drop-in over 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+
+[CHANGELOG](CHANGELOG.md#1160b2---2026-12-05) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b2)
+
+</details>
+
+<details>
+<summary><b>What landed in v1.16.0b1</b></summary>
+
+**Beta: missed weather filled back in, inputs suggested on first setup, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
 
 - **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
 - **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
@@ -105,11 +144,11 @@ This integration brings that back, on your own hardware. It records your actual-
 - **Less work on Home Assistant's event loop.** Each half-hour's sample processing now runs in the background.
 - **Docs:** [reading the history store yourself](#step-2--storage), and why off-MPP minutes show at dawn and dusk ([known limitations](#known-limitations)).
 
-> **Coming in 1.17.0: the database compacts itself.** If your store still writes both formats (you upgraded from 1.14.0 or earlier and haven't run [`compact_database`](#services)), 1.17.0 compacts it at the restart that installs it, after the same check `compact_database` makes: the last seven days must agree in both formats. If they don't, it stays as it is and logs why. To compact now, run the `compact_database` action. After compacting, going back to 1.14.0 needs [`tools/downgrade_v2.py`](#going-back-to-an-older-version).
+**Upgrading?** Drop-in over 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
 
-**Upgrading?** Drop-in over 1.16.0b2, 1.16.0b1 or 1.15.0 on Home Assistant 2026.8.0 or later; no Solcast base update is needed. From 1.16.0b2 or 1.16.0b1 nothing in the database changes. From 1.15.0 the new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. This is a pre-release, so HACS or the Marketplace only offers it once you turn on the integration's **Pre-release** switch.
+[CHANGELOG](CHANGELOG.md#1160b1---2026-12-03) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b1)
 
-[CHANGELOG](CHANGELOG.md#1160b3---2026-12-11) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0b3) · [v1.16.0b2 changelog](CHANGELOG.md#1160b2---2026-12-05) · [v1.16.0b1 changelog](CHANGELOG.md#1160b1---2026-12-03)
+</details>
 
 <details>
 <summary><b>What landed in v1.15.0</b></summary>
@@ -1039,7 +1078,7 @@ Up to 1.14.0 (and the 1.15.0b1 and b2 betas), the history lived in one table. Fr
   ```
 
   Or restore `solcast_solar_enhanced.db.pre-v2.bak`, which is kept for 30 days after compaction (anything recorded since the upgrade is then lost).
-- **From 1.16.0b1 back to 1.15.0** just works. The columns 1.16.0b1 added stay in the file, unread, and are used again when you upgrade.
+- **From 1.16.0 back to 1.15.0** just works. The columns 1.16.0 added stay in the file, unread, and are used again when you upgrade.
 - **A new install** starts in the compact format, so the same applies: run `tools/downgrade_v2.py` first if you want 1.14.0 or 1.15.0b2 to see its history.
 - **Installing an older version over a database a newer one wrote** leaves the database untouched: it is opened read-only, nothing is recorded and no dampening is sent, and a repair issue says so. Reinstall the newer version to carry on.
 
