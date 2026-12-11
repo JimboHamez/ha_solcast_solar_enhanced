@@ -1,0 +1,19 @@
+# Home Assistant quality scale
+
+← [Back to the README](../README.md) · [All guides](README.md)
+
+This integration is measured against Home Assistant's [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/checklist) — the checklist core integrations are held to, covering setup, entity naming, documentation, typing and test coverage.
+
+**This is a self-assessment, not an awarded tier.** The quality scale is a programme for integrations that ship inside Home Assistant Core; a custom/HACS integration like this one is not eligible for an official rating, and no tier is declared in `manifest.json`. The badge reports our own audit against the published rules, so you can see what has and hasn't been done rather than take "custom integration" on trust.
+
+**Bronze — all 17 applicable rules pass.** `config_flow.py` carries 100% test coverage, entities are uniquely identified and named through translations, the coordinator lives on `entry.runtime_data`, actions register at startup and raise rather than fail silently, and the connection is tested before setup completes. Three Bronze rules don't apply: `brands` (custom integrations can't be listed in the Home Assistant brands repository), and `docs-triggers` / `docs-conditions` (this integration provides none).
+
+**Silver — all 9 applicable rules pass.** The config entry unloads cleanly, the coordinator logs an outage once rather than every cycle, actions raise a translated error when the work fails instead of logging and returning, entities that have lost their data source report *unavailable*, `PARALLEL_UPDATES` is declared, and test coverage sits at 96% against the required 95%. `reauthentication-flow` doesn't apply: there is no primary credential to re-authenticate — OpenWeatherMap is optional and the integration runs fully without it.
+
+**Gold — all applicable rules pass.** Each array is its own device, a diagnostics download is available from the integration page, the whole wizard can be re-run against an existing entry via **Reconfigure**, devices for arrays you stop measuring are cleaned up (and can be deleted by hand), problems surface as repair issues, entity names and icons come from translations, and the docs carry examples, troubleshooting and a known-limitations list.
+
+One Gold rule doesn't apply. `dynamic-devices` asks that devices discovered after setup be added automatically — but an array here only becomes a device once you tell the integration *which sensor measures it*, which cannot be inferred. A new Solcast rooftop appearing in the base integration therefore can't produce a device on its own; mapping it in the sites step does, and that reloads the entry.
+
+**Platinum — all three rules pass, one of them with an asterisk.** `strict-typing` is met outright: `mypy --strict` is clean across the package and a `py.typed` marker ships with it. `async-dependency` and `inject-websession` are met in substance — the HTTP clients are `aiohttp` with no blocking I/O anywhere, and every call site injects Home Assistant's shared session (`async_get_clientsession(hass)`, in both the coordinator and the config flow's connection test) rather than opening its own.
+
+The asterisk is architectural: those two rules assume the API code lives in a **separate published library** declared in `manifest.json` `requirements`, and here it lives in-component as `solcast_api.py`. That split is deliberate. The rule exists so Home Assistant Core can version a dependency independently of the integration that uses it; this integration ships as one unit through HACS, and the "client" is ~260 lines of two thin read-only wrappers over one OpenWeatherMap endpoint and one Open-Meteo endpoint. Splitting it would buy a second repository, a second release cadence and a version-compatibility surface between them, in exchange for nothing a user would notice.
