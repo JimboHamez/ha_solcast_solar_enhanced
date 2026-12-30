@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Shadow mode** (Step 5, off by default): calculates dampening every 6 hours and keeps the sensors updated, but
+  sends nothing to Solcast PV Forecast. Use it to compare this integration's factors with another correction, such
+  as Solcast PV Forecast's automatic dampening, which can stay on without raising a repair issue. Until now, turning
+  **Auto dampening** off stopped the calculation as well. The dampening sensors carry a `shadow_mode` attribute, and
+  so does the diagnostics download. Factors already sent stay in use until you clear them: see the README.
+
+### Changed
+
+- The notice about Solcast PV Forecast's automatic dampening now offers shadow mode as a third choice, and the tilt
+  notice no longer says dampening is being pushed when it may not be.
+
 ## [1.16.1] - 2026-12-30
 
 > Patch. A restart, or an input pointed at a different energy counter, no longer spoils a half-hour of history.

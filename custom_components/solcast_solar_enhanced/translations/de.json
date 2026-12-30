@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Automatische PV-Abstimmung",
           "auto_dampening": "Automatische Dämpfung",
+          "dampening_shadow": "Schattenmodus (berechnen, nicht übertragen)",
           "dampening_gate": "Warnen, wenn die Abstimmung von der Solcast-Ausrichtung abweicht",
           "sunpos_dampening": "Sonnenstand-Dämpfung (scharfer Horizont, Beta)",
           "cloud_threshold": "Wolkenschwelle (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Überträgt alle 6 Stunden eine aus Ihrem eigenen Verlauf gemessene Verschattungskurve an Solcast PV Forecast. Damit übernimmt diese Integration die Dämpfung von Solcast PV Forecast, einschließlich der stündlichen Werte: Sie schaltet die granulare (standortbezogene) Dämpfung ein und ersetzt die Faktoren jedes Standorts, sodass dort von Hand eingestellte Dämpfung nicht mehr angewendet wird, solange diese Option aktiv ist. Wird kein Solcast-Standort gefunden, schreibt sie stattdessen die stündlichen Werte. Wird ausgesetzt, solange die eigene automatische Dämpfung von Solcast PV Forecast aktiv ist.",
+          "dampening_shadow": "Berechnet die Dämpfung wie gewohnt und hält die Sensoren aktuell, überträgt aber nichts an Solcast PV Forecast. Damit können Sie die Faktoren dieser Integration mit einer anderen Korrektur vergleichen, etwa der automatischen Dämpfung von Solcast PV Forecast, die eingeschaltet bleiben kann. Bereits übertragene Faktoren bleiben wirksam, bis Sie sie in Solcast PV Forecast löschen. Erfordert, dass „Automatische Dämpfung“ eingeschaltet ist.",
           "sunpos_dampening": "Berechnet den Faktor jeder halben Stunde aus früheren Messungen bei nahezu gleichem Sonnenstand, bei jedem Wetter. Gedacht für einen harten Horizont, etwa ein Gebäude oder eine Baumreihe, die die tiefe Sonne verdeckt. Bei unverschatteten oder nur leicht verschatteten Anlagen ausgeschaltet lassen."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Automatische PV-Abstimmung",
           "auto_dampening": "Automatische Dämpfung",
+          "dampening_shadow": "Schattenmodus (berechnen, nicht übertragen)",
           "dampening_gate": "Warnen, wenn die Abstimmung von der Solcast-Ausrichtung abweicht",
           "sunpos_dampening": "Sonnenstand-Dämpfung (scharfer Horizont, Beta)",
           "cloud_threshold": "Wolkenschwelle (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Überträgt alle 6 Stunden eine aus Ihrem eigenen Verlauf gemessene Verschattungskurve an Solcast PV Forecast. Damit übernimmt diese Integration die Dämpfung von Solcast PV Forecast, einschließlich der stündlichen Werte: Sie schaltet die granulare (standortbezogene) Dämpfung ein und ersetzt die Faktoren jedes Standorts, sodass dort von Hand eingestellte Dämpfung nicht mehr angewendet wird, solange diese Option aktiv ist. Wird kein Solcast-Standort gefunden, schreibt sie stattdessen die stündlichen Werte. Wird ausgesetzt, solange die eigene automatische Dämpfung von Solcast PV Forecast aktiv ist.",
+          "dampening_shadow": "Berechnet die Dämpfung wie gewohnt und hält die Sensoren aktuell, überträgt aber nichts an Solcast PV Forecast. Damit können Sie die Faktoren dieser Integration mit einer anderen Korrektur vergleichen, etwa der automatischen Dämpfung von Solcast PV Forecast, die eingeschaltet bleiben kann. Bereits übertragene Faktoren bleiben wirksam, bis Sie sie in Solcast PV Forecast löschen. Erfordert, dass „Automatische Dämpfung“ eingeschaltet ist.",
           "sunpos_dampening": "Berechnet den Faktor jeder halben Stunde aus früheren Messungen bei nahezu gleichem Sonnenstand, bei jedem Wetter. Gedacht für einen harten Horizont, etwa ein Gebäude oder eine Baumreihe, die die tiefe Sonne verdeckt. Bei unverschatteten oder nur leicht verschatteten Anlagen ausgeschaltet lassen."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Die automatische Dämpfung von Solcast PV Forecast blockiert die Dämpfung dieser Integration",
-      "description": "In der Integration Solcast PV Forecast ist die automatische Dämpfung eingeschaltet. Solange sie aktiv ist, lehnt Solcast PV Forecast Dämpfung von jeder anderen Integration ab, sodass die Faktoren, die diese Integration aus deinem eigenen Verlauf misst, deine Prognose nicht erreichen. Die beiden Dämpfungsmodelle können nicht gleichzeitig laufen, also wähle eines aus.\n\nUm die Dämpfung dieser Integration zu nutzen, schalte die automatische Dämpfung in den Optionen von Solcast PV Forecast aus. Diese Integration sendet ihre Faktoren dann bei ihrer nächsten halbstündlichen Aktualisierung, und dieser Hinweis verschwindet.\n\nUm stattdessen die automatische Dämpfung von Solcast PV Forecast zu behalten, schalte „Automatische Dämpfung“ in den Optionen dieser Integration aus. Dieser Hinweis verschwindet dann; Verlauf und Abstimmung laufen wie bisher weiter, aber diese Integration berechnet keine Dämpfung mehr, sodass die davon abhängigen Sensoren nicht mehr aktualisiert werden."
+      "description": "In der Integration Solcast PV Forecast ist die automatische Dämpfung eingeschaltet. Solange sie aktiv ist, lehnt Solcast PV Forecast Dämpfung von jeder anderen Integration ab, sodass die Faktoren, die diese Integration aus deinem eigenen Verlauf misst, deine Prognose nicht erreichen. Die beiden Dämpfungsmodelle können nicht gleichzeitig laufen, also wähle eines aus.\n\nUm die Dämpfung dieser Integration zu nutzen, schalte die automatische Dämpfung in den Optionen von Solcast PV Forecast aus. Diese Integration sendet ihre Faktoren dann bei ihrer nächsten halbstündlichen Aktualisierung, und dieser Hinweis verschwindet.\n\nUm stattdessen die automatische Dämpfung von Solcast PV Forecast zu behalten, schalte „Automatische Dämpfung“ in den Optionen dieser Integration aus. Dieser Hinweis verschwindet dann; Verlauf und Abstimmung laufen wie bisher weiter, aber diese Integration berechnet keine Dämpfung mehr, sodass die davon abhängigen Sensoren nicht mehr aktualisiert werden. Soll sie zum Vergleich weiter berechnet, aber nicht übertragen werden, schalte stattdessen „Schattenmodus“ ein."
     },
     "capacity_looks_dc": {
       "title": "Anlagenleistung sieht nach einem DC-Wert (Module) aus",

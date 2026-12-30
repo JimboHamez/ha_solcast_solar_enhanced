@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Automatyczne strojenie PV",
           "auto_dampening": "Automatyczne tłumienie",
+          "dampening_shadow": "Tryb cienia (obliczaj, nie wysyłaj)",
           "dampening_gate": "Ostrzegaj, gdy strojenie nie zgadza się z orientacją Solcast",
           "sunpos_dampening": "Tłumienie według położenia słońca (ostry horyzont, beta)",
           "cloud_threshold": "Próg zachmurzenia (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Co 6 godzin przesyła do Solcast PV Forecast krzywą zacienienia zmierzoną na podstawie Twojej własnej historii. Przejmuje w ten sposób tłumienie Solcast PV Forecast, łącznie z wartościami godzinowymi: włącza tłumienie szczegółowe (dla każdej lokalizacji) i zastępuje współczynniki każdej lokalizacji, więc tłumienie ustawione tam ręcznie przestaje działać, dopóki ta opcja jest włączona. Jeśli nie zostanie znaleziona żadna lokalizacja Solcast, zapisuje zamiast tego wartości godzinowe. Pomijane, dopóki włączone jest własne automatyczne tłumienie Solcast PV Forecast.",
+          "dampening_shadow": "Oblicza tłumienie jak zwykle i aktualizuje czujniki, ale niczego nie wysyła do Solcast PV Forecast. Służy do porównania współczynników tej integracji z inną korektą, np. z automatycznym tłumieniem Solcast PV Forecast, które może pozostać włączone. Współczynniki już wysłane pozostają w użyciu, dopóki nie usuniesz ich w Solcast PV Forecast. Wymaga włączonej opcji „Automatyczne tłumienie”.",
           "sunpos_dampening": "Wyznacza współczynnik każdego półgodzinnego okresu z wcześniejszych pomiarów przy niemal tym samym położeniu słońca, przy każdej pogodzie. Przeznaczone dla wyraźnego horyzontu, np. budynku lub linii drzew zasłaniającej nisko stojące słońce. Pozostaw wyłączone dla instalacji niezacienionej lub słabo zacienionej."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Automatyczne strojenie PV",
           "auto_dampening": "Automatyczne tłumienie",
+          "dampening_shadow": "Tryb cienia (obliczaj, nie wysyłaj)",
           "dampening_gate": "Ostrzegaj, gdy strojenie nie zgadza się z orientacją Solcast",
           "sunpos_dampening": "Tłumienie według położenia słońca (ostry horyzont, beta)",
           "cloud_threshold": "Próg zachmurzenia (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Co 6 godzin przesyła do Solcast PV Forecast krzywą zacienienia zmierzoną na podstawie Twojej własnej historii. Przejmuje w ten sposób tłumienie Solcast PV Forecast, łącznie z wartościami godzinowymi: włącza tłumienie szczegółowe (dla każdej lokalizacji) i zastępuje współczynniki każdej lokalizacji, więc tłumienie ustawione tam ręcznie przestaje działać, dopóki ta opcja jest włączona. Jeśli nie zostanie znaleziona żadna lokalizacja Solcast, zapisuje zamiast tego wartości godzinowe. Pomijane, dopóki włączone jest własne automatyczne tłumienie Solcast PV Forecast.",
+          "dampening_shadow": "Oblicza tłumienie jak zwykle i aktualizuje czujniki, ale niczego nie wysyła do Solcast PV Forecast. Służy do porównania współczynników tej integracji z inną korektą, np. z automatycznym tłumieniem Solcast PV Forecast, które może pozostać włączone. Współczynniki już wysłane pozostają w użyciu, dopóki nie usuniesz ich w Solcast PV Forecast. Wymaga włączonej opcji „Automatyczne tłumienie”.",
           "sunpos_dampening": "Wyznacza współczynnik każdego półgodzinnego okresu z wcześniejszych pomiarów przy niemal tym samym położeniu słońca, przy każdej pogodzie. Przeznaczone dla wyraźnego horyzontu, np. budynku lub linii drzew zasłaniającej nisko stojące słońce. Pozostaw wyłączone dla instalacji niezacienionej lub słabo zacienionej."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Automatyczne tłumienie Solcast PV Forecast blokuje tłumienie tej integracji",
-      "description": "W integracji Solcast PV Forecast włączone jest automatyczne tłumienie. Dopóki jest włączone, Solcast PV Forecast odrzuca tłumienie z każdej innej integracji, więc współczynniki, które ta integracja mierzy na podstawie Twojej własnej historii, nie trafiają do prognozy. Oba modele tłumienia nie mogą działać jednocześnie, więc wybierz jeden.\n\nAby korzystać z tłumienia tej integracji, wyłącz automatyczne tłumienie w opcjach Solcast PV Forecast. Ta integracja wyśle wtedy swoje współczynniki przy następnej półgodzinnej aktualizacji, a to powiadomienie zniknie.\n\nAby zamiast tego zachować automatyczne tłumienie Solcast PV Forecast, wyłącz „Automatyczne tłumienie” w opcjach tej integracji. To powiadomienie wtedy zniknie; historia i strojenie działają dalej jak dotąd, ale ta integracja przestaje obliczać tłumienie, więc zależne od niego czujniki przestają się aktualizować."
+      "description": "W integracji Solcast PV Forecast włączone jest automatyczne tłumienie. Dopóki jest włączone, Solcast PV Forecast odrzuca tłumienie z każdej innej integracji, więc współczynniki, które ta integracja mierzy na podstawie Twojej własnej historii, nie trafiają do prognozy. Oba modele tłumienia nie mogą działać jednocześnie, więc wybierz jeden.\n\nAby korzystać z tłumienia tej integracji, wyłącz automatyczne tłumienie w opcjach Solcast PV Forecast. Ta integracja wyśle wtedy swoje współczynniki przy następnej półgodzinnej aktualizacji, a to powiadomienie zniknie.\n\nAby zamiast tego zachować automatyczne tłumienie Solcast PV Forecast, wyłącz „Automatyczne tłumienie” w opcjach tej integracji. To powiadomienie wtedy zniknie; historia i strojenie działają dalej jak dotąd, ale ta integracja przestaje obliczać tłumienie, więc zależne od niego czujniki przestają się aktualizować. Aby nadal je obliczać do porównania, niczego nie wysyłając, włącz zamiast tego „Tryb cienia”."
     },
     "capacity_looks_dc": {
       "title": "Moc systemu wygląda na wartość DC (paneli)",

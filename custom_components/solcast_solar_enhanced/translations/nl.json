@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Automatische PV-afstemming",
           "auto_dampening": "Automatische demping",
+          "dampening_shadow": "Schaduwmodus (berekenen, niet versturen)",
           "dampening_gate": "Waarschuwen wanneer de afstemming afwijkt van de Solcast-oriëntatie",
           "sunpos_dampening": "Demping op zonnestand (scherpe horizon, bèta)",
           "cloud_threshold": "Bewolkingsdrempel (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Stuurt elke 6 uur een uit je eigen geschiedenis gemeten schaduwcurve naar Solcast PV Forecast. Hiermee neemt deze integratie de demping van Solcast PV Forecast over, inclusief de waarden per uur: granulaire (per-site) demping wordt ingeschakeld en de factoren van elke site worden vervangen, zodat demping die je daar handmatig hebt ingesteld niet meer wordt toegepast zolang dit aan staat. Als er geen Solcast-site wordt gevonden, worden in plaats daarvan de waarden per uur geschreven. Wordt overgeslagen zolang de eigen automatische demping van Solcast PV Forecast aan staat.",
+          "dampening_shadow": "Berekent de demping zoals gewoonlijk en houdt de sensoren bij, maar stuurt niets naar Solcast PV Forecast. Hiermee vergelijk je de factoren van deze integratie met een andere correctie, zoals de automatische demping van Solcast PV Forecast, die aan kan blijven. Al verstuurde factoren blijven in gebruik totdat je ze in Solcast PV Forecast wist. Vereist dat ‘Automatische demping’ aan staat.",
           "sunpos_dampening": "Bepaalt de factor van elk halfuur uit eerdere metingen met de zon op bijna dezelfde plek, bij elk weer. Bedoeld voor een harde horizon, zoals een gebouw of bomenrij die de lage zon tegenhoudt. Laat uit voor een onbeschaduwd of licht beschaduwd paneelveld."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Automatische PV-afstemming",
           "auto_dampening": "Automatische demping",
+          "dampening_shadow": "Schaduwmodus (berekenen, niet versturen)",
           "dampening_gate": "Waarschuwen wanneer de afstemming afwijkt van de Solcast-oriëntatie",
           "sunpos_dampening": "Demping op zonnestand (scherpe horizon, bèta)",
           "cloud_threshold": "Bewolkingsdrempel (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Stuurt elke 6 uur een uit je eigen geschiedenis gemeten schaduwcurve naar Solcast PV Forecast. Hiermee neemt deze integratie de demping van Solcast PV Forecast over, inclusief de waarden per uur: granulaire (per-site) demping wordt ingeschakeld en de factoren van elke site worden vervangen, zodat demping die je daar handmatig hebt ingesteld niet meer wordt toegepast zolang dit aan staat. Als er geen Solcast-site wordt gevonden, worden in plaats daarvan de waarden per uur geschreven. Wordt overgeslagen zolang de eigen automatische demping van Solcast PV Forecast aan staat.",
+          "dampening_shadow": "Berekent de demping zoals gewoonlijk en houdt de sensoren bij, maar stuurt niets naar Solcast PV Forecast. Hiermee vergelijk je de factoren van deze integratie met een andere correctie, zoals de automatische demping van Solcast PV Forecast, die aan kan blijven. Al verstuurde factoren blijven in gebruik totdat je ze in Solcast PV Forecast wist. Vereist dat ‘Automatische demping’ aan staat.",
           "sunpos_dampening": "Bepaalt de factor van elk halfuur uit eerdere metingen met de zon op bijna dezelfde plek, bij elk weer. Bedoeld voor een harde horizon, zoals een gebouw of bomenrij die de lage zon tegenhoudt. Laat uit voor een onbeschaduwd of licht beschaduwd paneelveld."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Automatische demping van Solcast PV Forecast blokkeert de demping van deze integratie",
-      "description": "Automatische demping staat aan in de integratie Solcast PV Forecast. Zolang die aanstaat, weigert Solcast PV Forecast demping van elke andere integratie, dus de factoren die deze integratie uit je eigen geschiedenis meet, bereiken je voorspelling niet. De twee dempingsmodellen kunnen niet tegelijk draaien, dus kies er één.\n\nOm de demping van deze integratie te gebruiken, zet je automatische demping uit in de opties van Solcast PV Forecast. Deze integratie stuurt haar factoren dan bij de volgende halfuurlijkse update, en deze melding verdwijnt.\n\nOm in plaats daarvan de automatische demping van Solcast PV Forecast te houden, zet je ‘Automatische demping’ uit in de opties van deze integratie. Deze melding verdwijnt dan; geschiedenis en afstemming werken door zoals voorheen, maar deze integratie berekent geen demping meer, dus de sensoren die daarvan afhangen worden niet meer bijgewerkt."
+      "description": "Automatische demping staat aan in de integratie Solcast PV Forecast. Zolang die aanstaat, weigert Solcast PV Forecast demping van elke andere integratie, dus de factoren die deze integratie uit je eigen geschiedenis meet, bereiken je voorspelling niet. De twee dempingsmodellen kunnen niet tegelijk draaien, dus kies er één.\n\nOm de demping van deze integratie te gebruiken, zet je automatische demping uit in de opties van Solcast PV Forecast. Deze integratie stuurt haar factoren dan bij de volgende halfuurlijkse update, en deze melding verdwijnt.\n\nOm in plaats daarvan de automatische demping van Solcast PV Forecast te houden, zet je ‘Automatische demping’ uit in de opties van deze integratie. Deze melding verdwijnt dan; geschiedenis en afstemming werken door zoals voorheen, maar deze integratie berekent geen demping meer, dus de sensoren die daarvan afhangen worden niet meer bijgewerkt. Wil je dat deze ter vergelijking wordt berekend zonder iets te versturen, zet dan in plaats daarvan ‘Schaduwmodus’ aan."
     },
     "capacity_looks_dc": {
       "title": "Systeemvermogen lijkt een DC-waarde (panelen)",

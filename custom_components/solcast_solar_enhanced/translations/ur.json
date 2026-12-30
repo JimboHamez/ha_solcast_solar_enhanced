@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "خودکار PV ٹیوننگ",
           "auto_dampening": "خودکار ڈیمپننگ",
+          "dampening_shadow": "شیڈو موڈ (حساب کریں، بھیجیں نہیں)",
           "dampening_gate": "جب ٹیوننگ Solcast کی سمت سے مختلف ہو تو خبردار کریں",
           "sunpos_dampening": "سورج کی پوزیشن پر مبنی ڈیمپنگ (واضح افق، بیٹا)",
           "cloud_threshold": "بادل کی حد (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "ہر 6 گھنٹے بعد آپ کی اپنی تاریخ سے ماپا گیا سایہ کا خم Solcast PV Forecast کو بھیجتا ہے۔ اس سے Solcast PV Forecast کی ڈیمپننگ، بشمول گھنٹہ وار اقدار، یہ انٹیگریشن سنبھال لیتی ہے: یہ گرینولر (فی سائٹ) ڈیمپننگ آن کر کے ہر سائٹ کے فیکٹرز بدل دیتی ہے، اس لیے جب تک یہ آن ہے وہاں ہاتھ سے سیٹ کی گئی ڈیمپننگ لاگو نہیں ہوتی۔ اگر کوئی Solcast سائٹ نہ ملے تو اس کی بجائے گھنٹہ وار اقدار لکھتی ہے۔ جب تک Solcast PV Forecast کی اپنی خودکار ڈیمپننگ آن ہو، یہ چھوڑ دیا جاتا ہے۔",
+          "dampening_shadow": "ڈیمپننگ کا حساب معمول کے مطابق لگاتا ہے اور سینسر اپ ڈیٹ رکھتا ہے، لیکن Solcast PV Forecast کو کچھ نہیں بھیجتا۔ اسے اس انٹیگریشن کے فیکٹرز کا کسی اور تصحیح سے موازنہ کرنے کے لیے استعمال کریں، مثلاً Solcast PV Forecast کی خودکار ڈیمپننگ، جو آن رہ سکتی ہے۔ پہلے سے بھیجے گئے فیکٹرز اس وقت تک استعمال ہوتے رہتے ہیں جب تک آپ انہیں Solcast PV Forecast میں صاف نہ کریں۔ اس کے لیے «خودکار ڈیمپننگ» کا آن ہونا ضروری ہے۔",
           "sunpos_dampening": "ہر آدھے گھنٹے کا فیکٹر ماضی کے ان ریکارڈز سے بناتا ہے جو سورج کے تقریباً اسی مقام پر ہونے کے وقت لیے گئے، ہر موسم میں۔ یہ سخت افق کے لیے ہے، جیسے کوئی عمارت یا درختوں کی قطار جو نیچے سورج کو روکتی ہو۔ بغیر سایہ یا ہلکے سایہ والے پینلز کے لیے بند رکھیں۔"
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "خودکار PV ٹیوننگ",
           "auto_dampening": "خودکار ڈیمپننگ",
+          "dampening_shadow": "شیڈو موڈ (حساب کریں، بھیجیں نہیں)",
           "dampening_gate": "جب ٹیوننگ Solcast کی سمت سے مختلف ہو تو خبردار کریں",
           "sunpos_dampening": "سورج کی پوزیشن پر مبنی ڈیمپنگ (واضح افق، بیٹا)",
           "cloud_threshold": "بادل کی حد (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "ہر 6 گھنٹے بعد آپ کی اپنی تاریخ سے ماپا گیا سایہ کا خم Solcast PV Forecast کو بھیجتا ہے۔ اس سے Solcast PV Forecast کی ڈیمپننگ، بشمول گھنٹہ وار اقدار، یہ انٹیگریشن سنبھال لیتی ہے: یہ گرینولر (فی سائٹ) ڈیمپننگ آن کر کے ہر سائٹ کے فیکٹرز بدل دیتی ہے، اس لیے جب تک یہ آن ہے وہاں ہاتھ سے سیٹ کی گئی ڈیمپننگ لاگو نہیں ہوتی۔ اگر کوئی Solcast سائٹ نہ ملے تو اس کی بجائے گھنٹہ وار اقدار لکھتی ہے۔ جب تک Solcast PV Forecast کی اپنی خودکار ڈیمپننگ آن ہو، یہ چھوڑ دیا جاتا ہے۔",
+          "dampening_shadow": "ڈیمپننگ کا حساب معمول کے مطابق لگاتا ہے اور سینسر اپ ڈیٹ رکھتا ہے، لیکن Solcast PV Forecast کو کچھ نہیں بھیجتا۔ اسے اس انٹیگریشن کے فیکٹرز کا کسی اور تصحیح سے موازنہ کرنے کے لیے استعمال کریں، مثلاً Solcast PV Forecast کی خودکار ڈیمپننگ، جو آن رہ سکتی ہے۔ پہلے سے بھیجے گئے فیکٹرز اس وقت تک استعمال ہوتے رہتے ہیں جب تک آپ انہیں Solcast PV Forecast میں صاف نہ کریں۔ اس کے لیے «خودکار ڈیمپننگ» کا آن ہونا ضروری ہے۔",
           "sunpos_dampening": "ہر آدھے گھنٹے کا فیکٹر ماضی کے ان ریکارڈز سے بناتا ہے جو سورج کے تقریباً اسی مقام پر ہونے کے وقت لیے گئے، ہر موسم میں۔ یہ سخت افق کے لیے ہے، جیسے کوئی عمارت یا درختوں کی قطار جو نیچے سورج کو روکتی ہو۔ بغیر سایہ یا ہلکے سایہ والے پینلز کے لیے بند رکھیں۔"
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Solcast PV Forecast کی خودکار ڈیمپننگ اس انٹیگریشن کی ڈیمپننگ کو روک رہی ہے",
-      "description": "Solcast PV Forecast انٹیگریشن میں خودکار ڈیمپننگ آن ہے۔ جب تک یہ آن ہے، Solcast PV Forecast کسی اور انٹیگریشن سے ڈیمپننگ قبول نہیں کرتا، اس لیے یہ انٹیگریشن آپ کی اپنی ہسٹری سے جو فیکٹر ناپتا ہے وہ آپ کی پیش گوئی تک نہیں پہنچتے۔ دونوں ڈیمپننگ ماڈل ایک ساتھ نہیں چل سکتے، اس لیے ان میں سے ایک منتخب کریں۔\n\nاس انٹیگریشن کی ڈیمپننگ استعمال کرنے کے لیے Solcast PV Forecast کے آپشنز میں خودکار ڈیمپننگ بند کریں۔ پھر یہ انٹیگریشن اپنی اگلی نصف گھنٹہ وار اپ ڈیٹ پر اپنے فیکٹر بھیجے گا اور یہ اطلاع ختم ہو جائے گی۔\n\nاس کے بجائے Solcast PV Forecast کی خودکار ڈیمپننگ برقرار رکھنے کے لیے اس انٹیگریشن کے آپشنز میں «خودکار ڈیمپننگ» بند کریں۔ پھر یہ اطلاع ختم ہو جائے گی؛ ہسٹری اور ٹیوننگ پہلے کی طرح کام کرتی رہیں گی، لیکن یہ انٹیگریشن ڈیمپننگ کا حساب لگانا بند کر دے گی، اس لیے اس پر منحصر سینسر اپ ڈیٹ ہونا بند ہو جائیں گے۔"
+      "description": "Solcast PV Forecast انٹیگریشن میں خودکار ڈیمپننگ آن ہے۔ جب تک یہ آن ہے، Solcast PV Forecast کسی اور انٹیگریشن سے ڈیمپننگ قبول نہیں کرتا، اس لیے یہ انٹیگریشن آپ کی اپنی ہسٹری سے جو فیکٹر ناپتا ہے وہ آپ کی پیش گوئی تک نہیں پہنچتے۔ دونوں ڈیمپننگ ماڈل ایک ساتھ نہیں چل سکتے، اس لیے ان میں سے ایک منتخب کریں۔\n\nاس انٹیگریشن کی ڈیمپننگ استعمال کرنے کے لیے Solcast PV Forecast کے آپشنز میں خودکار ڈیمپننگ بند کریں۔ پھر یہ انٹیگریشن اپنی اگلی نصف گھنٹہ وار اپ ڈیٹ پر اپنے فیکٹر بھیجے گا اور یہ اطلاع ختم ہو جائے گی۔\n\nاس کے بجائے Solcast PV Forecast کی خودکار ڈیمپننگ برقرار رکھنے کے لیے اس انٹیگریشن کے آپشنز میں «خودکار ڈیمپننگ» بند کریں۔ پھر یہ اطلاع ختم ہو جائے گی؛ ہسٹری اور ٹیوننگ پہلے کی طرح کام کرتی رہیں گی، لیکن یہ انٹیگریشن ڈیمپننگ کا حساب لگانا بند کر دے گی، اس لیے اس پر منحصر سینسر اپ ڈیٹ ہونا بند ہو جائیں گے۔ موازنے کے لیے حساب جاری رکھنے اور کچھ نہ بھیجنے کے لیے، اس کے بجائے «شیڈو موڈ» آن کریں۔"
     },
     "capacity_looks_dc": {
       "title": "سسٹم کی استعداد DC (پینل) کے ہندسے جیسی لگتی ہے",
