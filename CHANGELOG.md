@@ -20,6 +20,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notice about Solcast PV Forecast's automatic dampening now offers shadow mode as a third choice, and the tilt
   notice no longer says dampening is being pushed when it may not be.
 
+## [1.16.1] - 2026-12-30
+
+> Patch. A restart, or an input pointed at a different energy counter, no longer spoils a half-hour of history.
+> Tuning and dampening are otherwise unchanged, and nothing in the database changes.
+
+### Fixed
+
+- **A restart no longer spoils the half-hour it lands in.** Restarting or reloading in the second half of a slot
+  stored that slot early, from an incomplete reading, and the complete one was then ignored. The slot is now left
+  for its own update. A restart anywhere in a slot also no longer cuts short the energy-counter reading that
+  covers it. Slots already stored are not changed.
+- **Pointing an input at a different energy counter no longer books the difference between the two totals as one
+  slot's output.** The stored starting point now remembers which entity it came from, and starts again when that
+  changes. This covers generation, export, per-array, DC and battery-charge counters. The slot in which you swap
+  may be stored as 0 or cover only the time since the swap. Changing the source inside the same template sensor
+  keeps its entity ID, so that is not detected: use a new entity.
+
+### Changed
+
 - **The README is a quarter of its old length.** It now covers getting started: what the integration does,
   what's new, what you need, installing it and a one-line summary of each setup step. The rest moved, unchanged,
   into guides under `docs/`: the configuration reference, entities and actions, examples, troubleshooting and
@@ -2207,6 +2226,7 @@ Housekeeping against the Home Assistant [Integration Quality Scale](https://deve
 - `CREATE TABLE` permission error avoided by checking `information_schema` first.
 - `NumberSelectorConfig` step rejected by HA 2026.x.
 
+[1.16.1]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b3...v1.16.0
 [1.16.0b3]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b2...v1.16.0b3
 [1.16.0b2]: https://github.com/JimboHamez/ha_solcast_solar_enhanced/compare/v1.16.0b1...v1.16.0b2

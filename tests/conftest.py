@@ -1,6 +1,8 @@
 """Global fixtures for Solcast Solar Enhanced tests."""
 from __future__ import annotations
 
+import time
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -33,6 +35,20 @@ pytest_plugins = "pytest_homeassistant_custom_component"
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow HA to load integrations from custom_components/ in all tests."""
     yield
+
+
+@pytest.fixture(autouse=True)
+def clock_just_after_a_boundary(monkeypatch):
+    """Run every test as if it started 30 s after a half-hour boundary.
+
+    That is when the coordinator's timer fires. A refresh in the second half of a
+    slot writes no row, so on the real clock a test's result would depend on the
+    minute it ran. A test that needs another time freezes or patches it itself.
+    """
+    real_time = time.time
+    started = real_time()
+    offset = started // 1800 * 1800 + 30 - started
+    monkeypatch.setattr(time, "time", lambda: real_time() + offset)
 
 
 MOCK_CONFIG = {
