@@ -5,4 +5,8 @@ pytest-asyncio>=0.23
 # resolved to a beta whose form API retyped data_schema as probatio.Schema, which broke
 # strict mypy (now handled in config_flow.py). Bump deliberately.
 pytest-homeassistant-custom-component==0.13.371
+# The version Home Assistant 2026.10.0 pins. The plugin above patches habluetooth.util.recover_adapter
+# in every test but doesn't pin habluetooth, and later releases removed it, so every test errored at
+# setup. Move it together with the plugin, to the version in HA's package_constraints.txt.
+habluetooth==7.1.2
 pytest-cov>=4.0
