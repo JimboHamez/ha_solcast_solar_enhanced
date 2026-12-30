@@ -93,6 +93,7 @@ Upgrading from 1.14 or earlier: the averaged sensor used to be on Step 1. It has
 |---|---|---|
 | Auto PV tuning | On | Run tilt optimisation daily (azimuth is held at your configured value) |
 | Auto dampening | On | Recalculate and push dampening every 6 hours. This takes over Solcast PV Forecast's dampening: see [granular dampening](troubleshooting.md#about-the-base-integrations-granular-dampening-setting) |
+| Shadow mode (calculate, don't push) | Off | Calculate dampening and update the sensors as usual, but send nothing to Solcast PV Forecast. For comparing with another correction. Needs Auto dampening on. Factors already sent stay in use until [you clear them](../README.md#solcast-pv-forecasts-own-automatic-dampening) |
 | Warn when tuning disagrees with Solcast orientation | On | Raise a repair issue when the tuned tilt differs from the Solcast tilt by more than 15°. Advisory only: dampening is applied either way. See [the example](examples.md#get-told-when-the-tuned-orientation-disagrees-with-solcast) for when it can fire |
 | Sun-position dampening (sharp horizon, beta) | Off | Build each half-hour's factor from records taken with the sun in nearly the same place, in all weather. For an array behind a sharp obstruction such as a building or tree line. Leave off for an unshaded or softly shaded array, where it is slightly worse than the standard estimator |
 | Cloud threshold % | 20 | OWM-cloud clear-sky gate: records below this count as clear-sky (used only when Open-Meteo is off) |

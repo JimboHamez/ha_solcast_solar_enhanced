@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Réglage PV automatique",
           "auto_dampening": "Atténuation automatique",
+          "dampening_shadow": "Mode fantôme (calculer sans envoyer)",
           "dampening_gate": "Avertir lorsque le réglage diffère de l'orientation Solcast",
           "sunpos_dampening": "Atténuation par position du soleil (horizon net, bêta)",
           "cloud_threshold": "Seuil de nébulosité (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Toutes les 6 heures, envoie à Solcast PV Forecast une courbe d'ombrage mesurée à partir de votre propre historique. Cette option prend le contrôle de l'atténuation de Solcast PV Forecast, valeurs horaires comprises : elle active l'atténuation granulaire (par site) et remplace les facteurs de chaque site, de sorte que l'atténuation réglée manuellement dans Solcast PV Forecast cesse de s'appliquer tant qu'elle est active. Si aucun site Solcast n'est trouvé, ce sont les valeurs horaires qui sont écrites. Ignorée tant que l'atténuation automatique propre à Solcast PV Forecast est activée.",
+          "dampening_shadow": "Calcule l'atténuation comme d'habitude et garde les capteurs à jour, mais n'envoie rien à Solcast PV Forecast. Permet de comparer les facteurs de cette intégration à une autre correction, comme l'atténuation automatique de Solcast PV Forecast, qui peut rester activée. Les facteurs déjà envoyés restent utilisés jusqu'à ce que vous les effaciez dans Solcast PV Forecast. Nécessite que « Atténuation automatique » soit activée.",
           "sunpos_dampening": "Calcule le facteur de chaque demi-heure à partir des relevés passés pris avec le soleil presque au même endroit, par tous les temps. Conçu pour un horizon franc, comme un bâtiment ou une rangée d'arbres qui masque le soleil bas. Laissez désactivé pour un champ sans ombrage ou faiblement ombragé."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Réglage PV automatique",
           "auto_dampening": "Atténuation automatique",
+          "dampening_shadow": "Mode fantôme (calculer sans envoyer)",
           "dampening_gate": "Avertir lorsque le réglage diffère de l'orientation Solcast",
           "sunpos_dampening": "Atténuation par position du soleil (horizon net, bêta)",
           "cloud_threshold": "Seuil de nébulosité (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Toutes les 6 heures, envoie à Solcast PV Forecast une courbe d'ombrage mesurée à partir de votre propre historique. Cette option prend le contrôle de l'atténuation de Solcast PV Forecast, valeurs horaires comprises : elle active l'atténuation granulaire (par site) et remplace les facteurs de chaque site, de sorte que l'atténuation réglée manuellement dans Solcast PV Forecast cesse de s'appliquer tant qu'elle est active. Si aucun site Solcast n'est trouvé, ce sont les valeurs horaires qui sont écrites. Ignorée tant que l'atténuation automatique propre à Solcast PV Forecast est activée.",
+          "dampening_shadow": "Calcule l'atténuation comme d'habitude et garde les capteurs à jour, mais n'envoie rien à Solcast PV Forecast. Permet de comparer les facteurs de cette intégration à une autre correction, comme l'atténuation automatique de Solcast PV Forecast, qui peut rester activée. Les facteurs déjà envoyés restent utilisés jusqu'à ce que vous les effaciez dans Solcast PV Forecast. Nécessite que « Atténuation automatique » soit activée.",
           "sunpos_dampening": "Calcule le facteur de chaque demi-heure à partir des relevés passés pris avec le soleil presque au même endroit, par tous les temps. Conçu pour un horizon franc, comme un bâtiment ou une rangée d'arbres qui masque le soleil bas. Laissez désactivé pour un champ sans ombrage ou faiblement ombragé."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "L'atténuation automatique de Solcast PV Forecast bloque l'atténuation de cette intégration",
-      "description": "L'atténuation automatique est activée dans l'intégration Solcast PV Forecast. Tant qu'elle est active, Solcast PV Forecast refuse l'atténuation venant de toute autre intégration : les facteurs que cette intégration mesure à partir de votre propre historique n'atteignent donc pas votre prévision. Les deux modèles d'atténuation ne peuvent pas fonctionner ensemble, il faut en choisir un.\n\nPour utiliser l'atténuation de cette intégration, désactivez l'atténuation automatique dans les options de Solcast PV Forecast. Cette intégration envoie alors ses facteurs lors de sa prochaine mise à jour semi-horaire, et cet avis disparaît.\n\nPour conserver plutôt l'atténuation automatique de Solcast PV Forecast, désactivez « Atténuation automatique » dans les options de cette intégration. Cet avis disparaît alors ; l'historique et le réglage continuent comme avant, mais cette intégration ne calcule plus l'atténuation, et les capteurs qui en dépendent ne sont donc plus mis à jour."
+      "description": "L'atténuation automatique est activée dans l'intégration Solcast PV Forecast. Tant qu'elle est active, Solcast PV Forecast refuse l'atténuation venant de toute autre intégration : les facteurs que cette intégration mesure à partir de votre propre historique n'atteignent donc pas votre prévision. Les deux modèles d'atténuation ne peuvent pas fonctionner ensemble, il faut en choisir un.\n\nPour utiliser l'atténuation de cette intégration, désactivez l'atténuation automatique dans les options de Solcast PV Forecast. Cette intégration envoie alors ses facteurs lors de sa prochaine mise à jour semi-horaire, et cet avis disparaît.\n\nPour conserver plutôt l'atténuation automatique de Solcast PV Forecast, désactivez « Atténuation automatique » dans les options de cette intégration. Cet avis disparaît alors ; l'historique et le réglage continuent comme avant, mais cette intégration ne calcule plus l'atténuation, et les capteurs qui en dépendent ne sont donc plus mis à jour. Pour continuer à la calculer à titre de comparaison, sans rien envoyer, activez plutôt « Mode fantôme »."
     },
     "capacity_looks_dc": {
       "title": "La puissance du système ressemble à une valeur CC (panneaux)",

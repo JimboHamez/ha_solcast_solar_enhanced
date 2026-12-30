@@ -227,10 +227,13 @@ Full detail — the confidence model, the weighting maths, convergence timelines
 
 Solcast PV Forecast has a dampening model of its own, its **automatic dampening** option. The two don't run together. While it's on, Solcast PV Forecast refuses dampening from any other integration, so the factors this integration measures from your own history never reach your forecast.
 
-When this integration finds it on, it skips its push and raises a **repair issue** that says so, instead of failing quietly. Pick one:
+When this integration finds it on, it skips its push and raises a **repair issue** that says so, instead of failing quietly. Choose what to do:
 
 - **To use this integration's dampening,** turn automatic dampening off in Solcast PV Forecast's options. That empties its dampening table, so this integration sends its factors at its next half-hourly update rather than waiting for the six-hourly run, and the repair issue clears.
 - **To keep Solcast PV Forecast's,** turn **Auto dampening** off in this integration's [Step 5](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/configuration.md#step-5--pv-tuning--dampening). The repair issue clears, and history and tuning carry on as before. The dampening calculation stops along with the push, so the dampening and shading-factor sensors have nothing new to show.
+- **To compare the two,** leave **Auto dampening** on here and turn on **Shadow mode** in the same step. This integration keeps calculating its factors and updating its sensors, but sends nothing, and the repair issue clears.
+
+**Shadow mode doesn't remove factors already sent.** If this integration was pushing before, Solcast PV Forecast keeps using the last set while its automatic dampening is off. To clear them, call `solcast_solar.set_dampening` with 24 factors of `1.0` and no site. That also sets its hourly values to `1.0`, so note down any you set by hand first. With automatic dampening on there's nothing to clear: its own factors override ours.
 
 Which Solcast PV Forecast versions this integration is checked against is listed under [Compatibility](#compatibility).
 

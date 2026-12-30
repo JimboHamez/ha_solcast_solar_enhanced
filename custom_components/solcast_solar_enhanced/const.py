@@ -268,6 +268,9 @@ CONF_DAMPENING_GATE = "dampening_gate"
 # edge. Off by default, since on an unshaded array the narrow, unblended estimate
 # chases noise the standard one smooths out.
 CONF_SUNPOS_DAMPENING = "sunpos_dampening"
+# Calculate dampening as usual but never send it to the base, so it can be compared
+# with another correction (the base's automatic dampening, Predbat's calibration).
+CONF_DAMPENING_SHADOW = "dampening_shadow"
 
 # Defaults
 DEFAULT_LATITUDE = -37.9
@@ -303,6 +306,7 @@ DEFAULT_EXPORT_LIMIT_KW = 0.0
 EXPORT_PEAK_WINDOW_S = 300
 DEFAULT_DAMPENING_GATE = True
 DEFAULT_SUNPOS_DAMPENING = False
+DEFAULT_DAMPENING_SHADOW = False
 # Max shortest-arc azimuth spread (degrees) across configured arrays for which the
 # property-wide forecast may be capacity-apportioned to each site. Beyond it the
 # arrays peak at different times, so a per-slot capacity split would invent phantom

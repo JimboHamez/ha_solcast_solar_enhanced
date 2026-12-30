@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Regolazione FV automatica",
           "auto_dampening": "Smorzamento automatico",
+          "dampening_shadow": "Modalità ombra (calcola senza inviare)",
           "dampening_gate": "Avvisa quando la regolazione non concorda con l'orientamento Solcast",
           "sunpos_dampening": "Attenuazione per posizione del sole (orizzonte netto, beta)",
           "cloud_threshold": "Soglia nuvolosità (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Ogni 6 ore invia a Solcast PV Forecast una curva di ombreggiamento misurata dal tuo storico. In questo modo assume il controllo dello smorzamento di Solcast PV Forecast, valori orari compresi: attiva lo smorzamento granulare (per sito) e sostituisce i fattori di ogni sito, quindi lo smorzamento impostato manualmente in Solcast PV Forecast smette di essere applicato finché questa opzione è attiva. Se non viene trovato alcun sito Solcast, scrive invece i valori orari. Viene saltato finché è attivo lo smorzamento automatico di Solcast PV Forecast.",
+          "dampening_shadow": "Calcola lo smorzamento come al solito e mantiene aggiornati i sensori, ma non invia nulla a Solcast PV Forecast. Serve a confrontare i fattori di questa integrazione con un'altra correzione, come lo smorzamento automatico di Solcast PV Forecast, che può restare attivo. I fattori già inviati restano in uso finché non li cancelli in Solcast PV Forecast. Richiede che «Smorzamento automatico» sia attivo.",
           "sunpos_dampening": "Calcola il fattore di ogni mezz'ora dai dati passati registrati con il sole quasi nella stessa posizione, con qualsiasi tempo. Pensato per un orizzonte netto, come un edificio o una fila di alberi che copre il sole basso. Lascialo disattivato per un impianto non ombreggiato o poco ombreggiato."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Regolazione FV automatica",
           "auto_dampening": "Smorzamento automatico",
+          "dampening_shadow": "Modalità ombra (calcola senza inviare)",
           "dampening_gate": "Avvisa quando la regolazione non concorda con l'orientamento Solcast",
           "sunpos_dampening": "Attenuazione per posizione del sole (orizzonte netto, beta)",
           "cloud_threshold": "Soglia nuvolosità (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Ogni 6 ore invia a Solcast PV Forecast una curva di ombreggiamento misurata dal tuo storico. In questo modo assume il controllo dello smorzamento di Solcast PV Forecast, valori orari compresi: attiva lo smorzamento granulare (per sito) e sostituisce i fattori di ogni sito, quindi lo smorzamento impostato manualmente in Solcast PV Forecast smette di essere applicato finché questa opzione è attiva. Se non viene trovato alcun sito Solcast, scrive invece i valori orari. Viene saltato finché è attivo lo smorzamento automatico di Solcast PV Forecast.",
+          "dampening_shadow": "Calcola lo smorzamento come al solito e mantiene aggiornati i sensori, ma non invia nulla a Solcast PV Forecast. Serve a confrontare i fattori di questa integrazione con un'altra correzione, come lo smorzamento automatico di Solcast PV Forecast, che può restare attivo. I fattori già inviati restano in uso finché non li cancelli in Solcast PV Forecast. Richiede che «Smorzamento automatico» sia attivo.",
           "sunpos_dampening": "Calcola il fattore di ogni mezz'ora dai dati passati registrati con il sole quasi nella stessa posizione, con qualsiasi tempo. Pensato per un orizzonte netto, come un edificio o una fila di alberi che copre il sole basso. Lascialo disattivato per un impianto non ombreggiato o poco ombreggiato."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Lo smorzamento automatico di Solcast PV Forecast blocca lo smorzamento di questa integrazione",
-      "description": "Lo smorzamento automatico è attivo nell'integrazione Solcast PV Forecast. Finché è attivo, Solcast PV Forecast rifiuta lo smorzamento da qualsiasi altra integrazione, quindi i fattori che questa integrazione misura dalla tua cronologia non arrivano alla tua previsione. I due modelli di smorzamento non possono funzionare insieme: scegline uno.\n\nPer usare lo smorzamento di questa integrazione, disattiva lo smorzamento automatico nelle opzioni di Solcast PV Forecast. Questa integrazione invierà allora i suoi fattori al prossimo aggiornamento semiorario e questo avviso scomparirà.\n\nPer mantenere invece lo smorzamento automatico di Solcast PV Forecast, disattiva «Smorzamento automatico» nelle opzioni di questa integrazione. Questo avviso scomparirà; la cronologia e la regolazione continuano come prima, ma questa integrazione smette di calcolare lo smorzamento, quindi i sensori che ne dipendono non vengono più aggiornati."
+      "description": "Lo smorzamento automatico è attivo nell'integrazione Solcast PV Forecast. Finché è attivo, Solcast PV Forecast rifiuta lo smorzamento da qualsiasi altra integrazione, quindi i fattori che questa integrazione misura dalla tua cronologia non arrivano alla tua previsione. I due modelli di smorzamento non possono funzionare insieme: scegline uno.\n\nPer usare lo smorzamento di questa integrazione, disattiva lo smorzamento automatico nelle opzioni di Solcast PV Forecast. Questa integrazione invierà allora i suoi fattori al prossimo aggiornamento semiorario e questo avviso scomparirà.\n\nPer mantenere invece lo smorzamento automatico di Solcast PV Forecast, disattiva «Smorzamento automatico» nelle opzioni di questa integrazione. Questo avviso scomparirà; la cronologia e la regolazione continuano come prima, ma questa integrazione smette di calcolare lo smorzamento, quindi i sensori che ne dipendono non vengono più aggiornati. Per continuare a calcolarlo a scopo di confronto, senza inviare nulla, attiva invece «Modalità ombra»."
     },
     "capacity_looks_dc": {
       "title": "La potenza dell'impianto sembra un valore CC (moduli)",

@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "Automatické ladenie FV",
           "auto_dampening": "Automatické tlmenie",
+          "dampening_shadow": "Tieňový režim (počítať, neodosielať)",
           "dampening_gate": "Upozorniť, keď sa ladenie nezhoduje s orientáciou Solcast",
           "sunpos_dampening": "Tlmenie podľa polohy slnka (ostrý horizont, beta)",
           "cloud_threshold": "Prah oblačnosti (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "Každých 6 hodín odošle do Solcast PV Forecast krivku zatienenia nameranú z vašej vlastnej histórie. Tým preberá tlmenie Solcast PV Forecast vrátane hodinových hodnôt: zapne podrobné tlmenie (pre každú lokalitu) a nahradí faktory každej lokality, takže tlmenie, ktoré ste tam nastavili ručne, sa prestane uplatňovať, kým je táto možnosť zapnutá. Ak sa nenájde žiadna lokalita Solcast, zapíše namiesto toho hodinové hodnoty. Preskočí sa, kým je zapnuté vlastné automatické tlmenie Solcast PV Forecast.",
+          "dampening_shadow": "Počíta tlmenie ako zvyčajne a aktualizuje senzory, ale do Solcast PV Forecast nič neodosiela. Slúži na porovnanie faktorov tejto integrácie s inou korekciou, napríklad s automatickým tlmením Solcast PV Forecast, ktoré môže zostať zapnuté. Už odoslané faktory sa používajú, kým ich v Solcast PV Forecast nevymažete. Vyžaduje zapnuté „Automatické tlmenie“.",
           "sunpos_dampening": "Vypočíta faktor každej polhodiny z predchádzajúcich meraní pri takmer rovnakej polohe slnka, za každého počasia. Určené pre ostrý horizont, napríklad budovu alebo rad stromov, ktoré zakrývajú nízke slnko. Pri nezatienenom alebo mierne zatienenom poli nechajte vypnuté."
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "Automatické ladenie FV",
           "auto_dampening": "Automatické tlmenie",
+          "dampening_shadow": "Tieňový režim (počítať, neodosielať)",
           "dampening_gate": "Upozorniť, keď sa ladenie nezhoduje s orientáciou Solcast",
           "sunpos_dampening": "Tlmenie podľa polohy slnka (ostrý horizont, beta)",
           "cloud_threshold": "Prah oblačnosti (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "Každých 6 hodín odošle do Solcast PV Forecast krivku zatienenia nameranú z vašej vlastnej histórie. Tým preberá tlmenie Solcast PV Forecast vrátane hodinových hodnôt: zapne podrobné tlmenie (pre každú lokalitu) a nahradí faktory každej lokality, takže tlmenie, ktoré ste tam nastavili ručne, sa prestane uplatňovať, kým je táto možnosť zapnutá. Ak sa nenájde žiadna lokalita Solcast, zapíše namiesto toho hodinové hodnoty. Preskočí sa, kým je zapnuté vlastné automatické tlmenie Solcast PV Forecast.",
+          "dampening_shadow": "Počíta tlmenie ako zvyčajne a aktualizuje senzory, ale do Solcast PV Forecast nič neodosiela. Slúži na porovnanie faktorov tejto integrácie s inou korekciou, napríklad s automatickým tlmením Solcast PV Forecast, ktoré môže zostať zapnuté. Už odoslané faktory sa používajú, kým ich v Solcast PV Forecast nevymažete. Vyžaduje zapnuté „Automatické tlmenie“.",
           "sunpos_dampening": "Vypočíta faktor každej polhodiny z predchádzajúcich meraní pri takmer rovnakej polohe slnka, za každého počasia. Určené pre ostrý horizont, napríklad budovu alebo rad stromov, ktoré zakrývajú nízke slnko. Pri nezatienenom alebo mierne zatienenom poli nechajte vypnuté."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Automatické tlmenie Solcast PV Forecast blokuje tlmenie tejto integrácie",
-      "description": "V integrácii Solcast PV Forecast je zapnuté automatické tlmenie. Kým je zapnuté, Solcast PV Forecast odmieta tlmenie z akejkoľvek inej integrácie, takže koeficienty, ktoré táto integrácia meria z tvojej vlastnej histórie, sa do predpovede nedostanú. Oba modely tlmenia nemôžu bežať naraz, preto si jeden vyber.\n\nAk chceš používať tlmenie tejto integrácie, vypni automatické tlmenie v možnostiach Solcast PV Forecast. Táto integrácia potom odošle svoje koeficienty pri najbližšej polhodinovej aktualizácii a toto upozornenie zmizne.\n\nAk si chceš namiesto toho ponechať automatické tlmenie Solcast PV Forecast, vypni „Automatické tlmenie“ v možnostiach tejto integrácie. Toto upozornenie potom zmizne; história a ladenie fungujú ďalej ako doteraz, ale táto integrácia prestane počítať tlmenie, takže senzory, ktoré od neho závisia, sa prestanú aktualizovať."
+      "description": "V integrácii Solcast PV Forecast je zapnuté automatické tlmenie. Kým je zapnuté, Solcast PV Forecast odmieta tlmenie z akejkoľvek inej integrácie, takže koeficienty, ktoré táto integrácia meria z tvojej vlastnej histórie, sa do predpovede nedostanú. Oba modely tlmenia nemôžu bežať naraz, preto si jeden vyber.\n\nAk chceš používať tlmenie tejto integrácie, vypni automatické tlmenie v možnostiach Solcast PV Forecast. Táto integrácia potom odošle svoje koeficienty pri najbližšej polhodinovej aktualizácii a toto upozornenie zmizne.\n\nAk si chceš namiesto toho ponechať automatické tlmenie Solcast PV Forecast, vypni „Automatické tlmenie“ v možnostiach tejto integrácie. Toto upozornenie potom zmizne; história a ladenie fungujú ďalej ako doteraz, ale táto integrácia prestane počítať tlmenie, takže senzory, ktoré od neho závisia, sa prestanú aktualizovať. Ak ho chceš ďalej počítať na porovnanie bez odosielania, zapni namiesto toho „Tieňový režim“."
     },
     "capacity_looks_dc": {
       "title": "Výkon systému vyzerá ako hodnota DC (panely)",

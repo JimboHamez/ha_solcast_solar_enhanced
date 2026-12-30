@@ -75,6 +75,7 @@
         "data": {
           "auto_tuning": "自動 PV チューニング",
           "auto_dampening": "自動ダンピング",
+          "dampening_shadow": "シャドーモード（計算のみ、送信しない）",
           "dampening_gate": "チューニングが Solcast の向きと異なる場合に警告する",
           "sunpos_dampening": "太陽位置ベースの減衰（鋭い地平線、ベータ）",
           "cloud_threshold": "雲量しきい値 (%)",
@@ -85,6 +86,7 @@
         },
         "data_description": {
           "auto_dampening": "6時間ごとに、ご自身の履歴から測定した影の補正カーブを Solcast PV Forecast に送信します。これにより、時間ごとの値を含め、Solcast PV Forecast のダンピングはこの統合が引き継ぎます。グラニュラー(サイト別)ダンピングを有効にして各サイトの係数を置き換えるため、有効な間は Solcast PV Forecast で手動設定したダンピングは適用されなくなります。Solcast サイトが見つからない場合は、代わりに時間ごとの値を書き込みます。Solcast PV Forecast 自身の自動ダンピングが有効な間はスキップされます。",
+          "dampening_shadow": "ダンピングを通常どおり計算してセンサーを更新しますが、Solcast PV Forecast には何も送信しません。この統合の係数を、Solcast PV Forecast の自動ダンピング（オンのままで構いません）など別の補正と比較するために使います。すでに送信した係数は、Solcast PV Forecast で消去するまで使われ続けます。「自動ダンピング」がオンである必要があります。",
           "sunpos_dampening": "各30分の係数を、天候を問わず太陽がほぼ同じ位置にあったときの過去の記録から算出します。低い太陽を遮る建物や木立など、はっきりした地平線の遮蔽向けです。日陰のない、または影が緩やかなアレイではオフのままにしてください。"
         }
       },
@@ -197,6 +199,7 @@
         "data": {
           "auto_tuning": "自動 PV チューニング",
           "auto_dampening": "自動ダンピング",
+          "dampening_shadow": "シャドーモード（計算のみ、送信しない）",
           "dampening_gate": "チューニングが Solcast の向きと異なる場合に警告する",
           "sunpos_dampening": "太陽位置ベースの減衰（鋭い地平線、ベータ）",
           "cloud_threshold": "雲量しきい値 (%)",
@@ -207,6 +210,7 @@
         },
         "data_description": {
           "auto_dampening": "6時間ごとに、ご自身の履歴から測定した影の補正カーブを Solcast PV Forecast に送信します。これにより、時間ごとの値を含め、Solcast PV Forecast のダンピングはこの統合が引き継ぎます。グラニュラー(サイト別)ダンピングを有効にして各サイトの係数を置き換えるため、有効な間は Solcast PV Forecast で手動設定したダンピングは適用されなくなります。Solcast サイトが見つからない場合は、代わりに時間ごとの値を書き込みます。Solcast PV Forecast 自身の自動ダンピングが有効な間はスキップされます。",
+          "dampening_shadow": "ダンピングを通常どおり計算してセンサーを更新しますが、Solcast PV Forecast には何も送信しません。この統合の係数を、Solcast PV Forecast の自動ダンピング（オンのままで構いません）など別の補正と比較するために使います。すでに送信した係数は、Solcast PV Forecast で消去するまで使われ続けます。「自動ダンピング」がオンである必要があります。",
           "sunpos_dampening": "各30分の係数を、天候を問わず太陽がほぼ同じ位置にあったときの過去の記録から算出します。低い太陽を遮る建物や木立など、はっきりした地平線の遮蔽向けです。日陰のない、または影が緩やかなアレイではオフのままにしてください。"
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Solcast PV Forecast の自動ダンピングがこの統合のダンピングをブロックしています",
-      "description": "Solcast PV Forecast 統合で自動ダンピングがオンになっています。オンの間、Solcast PV Forecast は他の統合からのダンピングを受け付けないため、この統合があなた自身の履歴から測定した係数は予測に反映されません。2つのダンピングモデルは同時に動作できないため、どちらかを選んでください。\n\nこの統合のダンピングを使うには、Solcast PV Forecast のオプションで自動ダンピングをオフにしてください。この統合は次の30分ごとの更新で係数を送信し、この通知は消えます。\n\n代わりに Solcast PV Forecast の自動ダンピングを使い続けるには、この統合のオプションで「自動ダンピング」をオフにしてください。この通知は消え、履歴とチューニングはこれまでどおり動作しますが、この統合はダンピングの計算を停止するため、それに依存するセンサーは更新されなくなります。"
+      "description": "Solcast PV Forecast 統合で自動ダンピングがオンになっています。オンの間、Solcast PV Forecast は他の統合からのダンピングを受け付けないため、この統合があなた自身の履歴から測定した係数は予測に反映されません。2つのダンピングモデルは同時に動作できないため、どちらかを選んでください。\n\nこの統合のダンピングを使うには、Solcast PV Forecast のオプションで自動ダンピングをオフにしてください。この統合は次の30分ごとの更新で係数を送信し、この通知は消えます。\n\n代わりに Solcast PV Forecast の自動ダンピングを使い続けるには、この統合のオプションで「自動ダンピング」をオフにしてください。この通知は消え、履歴とチューニングはこれまでどおり動作しますが、この統合はダンピングの計算を停止するため、それに依存するセンサーは更新されなくなります。比較のために計算だけを続け、何も送信しないようにするには、代わりに「シャドーモード」をオンにしてください。"
     },
     "capacity_looks_dc": {
       "title": "システム容量が DC (パネル) の値のようです",

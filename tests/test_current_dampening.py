@@ -145,7 +145,7 @@ async def test_current_dampening_pushed_false_when_nothing_sent(coordinator, mel
 
 async def test_current_dampening_none_without_table(coordinator):
     assert coordinator.current_dampening is None
-    assert coordinator.current_dampening_attributes == {"pushed": False}
+    assert coordinator.current_dampening_attributes == {"pushed": False, "shadow_mode": False}
 
 
 @freeze_time(MELBOURNE_0930)

@@ -87,6 +87,7 @@
         "data": {
           "auto_tuning": "Auto PV tuning",
           "auto_dampening": "Auto dampening",
+          "dampening_shadow": "Shadow mode (calculate, don't push)",
           "dampening_gate": "Warn when tuning disagrees with Solcast orientation",
           "sunpos_dampening": "Sun-position dampening (sharp horizon, beta)",
           "cloud_threshold": "Cloud threshold (%)",
@@ -97,6 +98,7 @@
         },
         "data_description": {
           "auto_dampening": "Every 6 hours, pushes a shading curve measured from your own history to Solcast PV Forecast. This takes over Solcast PV Forecast's dampening, hourly values included: it switches on granular (per-site) dampening and replaces each site's factors, so dampening you set there by hand stops applying while this is on. If no Solcast site is found, it writes the hourly values instead. Skipped while Solcast PV Forecast's own automatic dampening is on.",
+          "dampening_shadow": "Calculates dampening as usual and keeps the sensors updated, but sends nothing to Solcast PV Forecast. Use it to compare this integration's factors with another correction, such as Solcast PV Forecast's automatic dampening, which can stay on. Factors already sent stay in use until you clear them in Solcast PV Forecast. Needs Auto dampening on.",
           "sunpos_dampening": "Builds each half-hour's factor from past records taken with the sun in nearly the same place, in all weather. Meant for a hard horizon, such as a building or tree line that blocks the low sun. Leave off for an unshaded or softly shaded array."
         }
       },
@@ -209,6 +211,7 @@
         "data": {
           "auto_tuning": "Auto PV tuning",
           "auto_dampening": "Auto dampening",
+          "dampening_shadow": "Shadow mode (calculate, don't push)",
           "dampening_gate": "Warn when tuning disagrees with Solcast orientation",
           "sunpos_dampening": "Sun-position dampening (sharp horizon, beta)",
           "cloud_threshold": "Cloud threshold (%)",
@@ -219,6 +222,7 @@
         },
         "data_description": {
           "auto_dampening": "Every 6 hours, pushes a shading curve measured from your own history to Solcast PV Forecast. This takes over Solcast PV Forecast's dampening, hourly values included: it switches on granular (per-site) dampening and replaces each site's factors, so dampening you set there by hand stops applying while this is on. If no Solcast site is found, it writes the hourly values instead. Skipped while Solcast PV Forecast's own automatic dampening is on.",
+          "dampening_shadow": "Calculates dampening as usual and keeps the sensors updated, but sends nothing to Solcast PV Forecast. Use it to compare this integration's factors with another correction, such as Solcast PV Forecast's automatic dampening, which can stay on. Factors already sent stay in use until you clear them in Solcast PV Forecast. Needs Auto dampening on.",
           "sunpos_dampening": "Builds each half-hour's factor from past records taken with the sun in nearly the same place, in all weather. Meant for a hard horizon, such as a building or tree line that blocks the low sun. Leave off for an unshaded or softly shaded array."
         }
       },
@@ -351,7 +355,7 @@
     },
     "orientation_diverged": {
       "title": "Tuned tilt differs from your Solcast site",
-      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — adaptive dampening is still being calculated and pushed as normal. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
+      "description": "PV tuning has settled on a panel tilt that differs materially from the tilt your Solcast site is configured with. This is a heads-up only — it doesn't change how adaptive dampening is calculated or pushed. Before changing anything in Solcast, check the Tuning RMSE sensor for that array: tilt is often poorly determined from a short or heavily shaded history, and a low-confidence fit can be tens of degrees out without meaning anything is wrong. If the fit is good and the difference persists across several days, update your Solcast site tilt to match the Tuned Tilt value. (Azimuth is never tuned, so it is never the cause.) To stop this warning, turn off 'Warn when tuning disagrees with Solcast orientation' in the integration options."
     },
     "granular_dampening_conflict": {
       "title": "Solcast granular dampening conflicts with per-site dampening",
@@ -359,7 +363,7 @@
     },
     "base_auto_dampening": {
       "title": "Solcast PV Forecast's automatic dampening blocks this integration's dampening",
-      "description": "Automatic dampening is turned on in the Solcast PV Forecast integration. While it is on, Solcast PV Forecast refuses dampening from any other integration, so the factors this integration measures from your own history don't reach your forecast. The two dampening models can't run together, so choose one.\n\nTo use this integration's dampening, turn off automatic dampening in the Solcast PV Forecast options. This integration then sends its factors at its next half-hourly update, and this notice clears.\n\nTo keep Solcast PV Forecast's automatic dampening instead, turn off \"Auto dampening\" in this integration's options. This notice then clears; history and tuning carry on as before, but this integration stops calculating dampening, so the sensors that depend on it stop updating."
+      "description": "Automatic dampening is turned on in the Solcast PV Forecast integration. While it is on, Solcast PV Forecast refuses dampening from any other integration, so the factors this integration measures from your own history don't reach your forecast. The two dampening models can't run together, so choose one.\n\nTo use this integration's dampening, turn off automatic dampening in the Solcast PV Forecast options. This integration then sends its factors at its next half-hourly update, and this notice clears.\n\nTo keep Solcast PV Forecast's automatic dampening instead, turn off \"Auto dampening\" in this integration's options. This notice then clears; history and tuning carry on as before, but this integration stops calculating dampening, so the sensors that depend on it stop updating. To keep it calculating for comparison, without sending anything, turn on \"Shadow mode\" instead."
     },
     "capacity_looks_dc": {
       "title": "System capacity looks like a DC (panel) figure",

@@ -44,6 +44,7 @@ from .const import (
     CONF_CLOUD_MAX_INCLUDE,
     CONF_CLOUD_THRESHOLD,
     CONF_DAMPENING_GATE,
+    CONF_DAMPENING_SHADOW,
     CONF_DB_ENABLED,
     CONF_DB_RETENTION_DAYS,
     CONF_EXPORT_LIMIT_KW,
@@ -84,6 +85,7 @@ from .const import (
     DEFAULT_CLOUD_MAX_INCLUDE,
     DEFAULT_CLOUD_THRESHOLD,
     DEFAULT_DAMPENING_GATE,
+    DEFAULT_DAMPENING_SHADOW,
     DEFAULT_DB_ENABLED,
     DEFAULT_DB_FILENAME,
     DEFAULT_DB_RETENTION_DAYS,
@@ -463,6 +465,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self._orientation_advisory: bool = False
         # Which dampening estimator the last cycle ran (CONF_SUNPOS_DAMPENING).
         self._sunpos_enabled: bool = False
+        # Shadow mode (CONF_DAMPENING_SHADOW): calculate, but send nothing to the base.
+        self._shadow_mode: bool = bool(self._opts.get(CONF_DAMPENING_SHADOW, DEFAULT_DAMPENING_SHADOW))
         # Which targets the last cycle actually pushed, and which of those have a
         # diverged orientation. A target is DEFAULT_SITE_ID for the property-wide
         # curve (however many base sites it went to) or a resource_id for a per-site
@@ -1283,14 +1287,16 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
             return
 
         self._sunpos_enabled = bool(opts.get(CONF_SUNPOS_DAMPENING, DEFAULT_SUNPOS_DAMPENING))
+        self._shadow_mode = bool(opts.get(CONF_DAMPENING_SHADOW, DEFAULT_DAMPENING_SHADOW))
         # Aggregate table (drives the dampening sensors) — property-wide '_total' rows.
         self._dampening_table = await self._compute_dampening_slots(opts, now_epoch, lat, lon, DEFAULT_SITE_ID)
 
         # The base integration rejects manual set_dampening while its own
         # automatic dampening is enabled (ServiceValidationError). Skip the push
         # in that case — this integration can't drive dampening until the base's
-        # auto-dampening is turned off.
-        if self._read_base_auto_dampen():
+        # auto-dampening is turned off. Shadow mode has no push to block, and running
+        # beside the base's own model is one of its uses, so it carries on.
+        if not self._shadow_mode and self._read_base_auto_dampen():
             # Nothing reaches the base this cycle, so no target counts as pushed.
             self._dampening_pushed.clear()
             self._orientation_advisory_targets.clear()
@@ -1354,7 +1360,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # Guard the push against a base granular table that would make it
         # meaningless or harmful. Either way the user gets a repair issue, because
         # both failures are otherwise completely silent.
-        table = self._read_base_granular_factors()
+        # Shadow mode pushes nothing, so the base's table is not our concern.
+        table = None if self._shadow_mode else self._read_base_granular_factors()
         conflict = self._granular_conflict(table, push_ids)
         if conflict == "length_mismatch":
             # The sites we don't manage already disagree on factor count (or hold a
@@ -1414,7 +1421,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
                     self._orientation_advisory_targets.add(site_id)
                     _LOGGER.warning(
                         "Tuned tilt for site %s diverges from the configured Solcast "
-                        "orientation (Δtilt %.0f°). Dampening is still being applied; "
+                        "orientation (Δtilt %.0f°). Dampening is not affected; "
                         "check the Tuned Tilt sensor's fit quality before acting on it.",
                         site_id,
                         div["tilt_delta"],
@@ -1445,7 +1452,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self._orientation_advisory_targets.add(DEFAULT_SITE_ID)
         _LOGGER.warning(
             "Tuned tilt diverges from the configured Solcast orientation "
-            "(Δtilt %.0f°). Dampening is still being applied; check the "
+            "(Δtilt %.0f°). Dampening is not affected; check the "
             "Tuned Panel Tilt sensor's fit quality before acting on it.",
             div["tilt_delta"],
         )
@@ -1579,8 +1586,12 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 hourly factors.
 
         Returns:
-            True when the base accepted the push.
+            True when the base accepted the push. Always False in shadow mode, which
+            is enforced here because every push goes through this method.
         """
+        if self._shadow_mode:
+            _LOGGER.debug("Shadow mode: dampening calculated but not pushed%s", f" for site {site}" if site else "")
+            return False
         try:
             # The base integration's set_dampening only accepts factors in
             # [0.0, 1.0]: dampening can attenuate a forecast, never boost it. A
@@ -3837,6 +3848,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
     def _current_dampening(self, table: list[DampeningResult], target: str) -> float | None:
         """Dampening factor the base is applying to ``target`` for the current period.
 
+        In shadow mode, the factor it would be given.
+
         Carries the same ``[0, 1]`` clamp and rounding as ``_push_dampening``, so it
         matches the number on the wire rather than the raw computed one (available as
         ``raw_factor`` in the attributes). Orientation divergence is advisory and does
@@ -3859,7 +3872,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         """
         period = self._current_period_slots(table, target)
         if period is None:
-            return {"pushed": target in self._dampening_pushed}
+            return {"pushed": target in self._dampening_pushed, "shadow_mode": self._shadow_mode}
         start, minutes, slots = period
         n = len(slots)
         return {
@@ -3876,9 +3889,10 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # one. Does not suppress the push — see _run_dampening.
             "orientation_diverged": target in self._orientation_advisory_targets,
             # False when the last cycle sent nothing for this target — the base's auto
-            # dampening was on, or (property-wide, multi-site) the property curve is
+            # dampening was on, shadow mode is on, or (property-wide, multi-site) the property curve is
             # deliberately not pushed so per-site factors are not overwritten.
             "pushed": target in self._dampening_pushed,
+            "shadow_mode": self._shadow_mode,
         }
 
     @property
@@ -4059,6 +4073,8 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # site's configured geometry may be wrong.
         attrs["orientation_diverged"] = self._orientation_advisory
         attrs.update(_estimator_attributes(self._sunpos_enabled, self._dampening_table))
+        # True when the factors above are calculated but deliberately not sent.
+        attrs["shadow_mode"] = self._shadow_mode
         return attrs
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
@@ -4121,6 +4137,7 @@ class SolcastEnhancedCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 "hours_with_db": self.dampening_hours_with_db,
                 "current_factor": self.current_dampening,
                 "estimator": "sun_position" if self._sunpos_enabled else "standard",
+                "shadow_mode": self._shadow_mode,
                 "pushed_targets": sorted(self._dampening_pushed),
                 # 48 (half-hourly) or 24 (hourly fallback / matching a foreign entry).
                 "pushed_factor_count": dict(sorted(self._pushed_factor_count.items())),

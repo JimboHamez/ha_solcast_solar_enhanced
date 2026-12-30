@@ -46,6 +46,7 @@ from .const import (
     CONF_CLOUD_MAX_INCLUDE,
     CONF_CLOUD_THRESHOLD,
     CONF_DAMPENING_GATE,
+    CONF_DAMPENING_SHADOW,
     CONF_DB_ENABLED,
     CONF_DB_RETENTION_DAYS,
     CONF_EXPORT_LIMIT_KW,
@@ -81,6 +82,7 @@ from .const import (
     DEFAULT_CLOUD_MAX_INCLUDE,
     DEFAULT_CLOUD_THRESHOLD,
     DEFAULT_DAMPENING_GATE,
+    DEFAULT_DAMPENING_SHADOW,
     DEFAULT_DB_ENABLED,
     DEFAULT_DB_RETENTION_DAYS,
     DEFAULT_EXPORT_LIMIT_KW,
@@ -184,6 +186,9 @@ def _build_tuning_schema(current: dict[str, Any]) -> vol.Schema:
             ),
             vol.Required(
                 CONF_AUTO_DAMPENING, default=current.get(CONF_AUTO_DAMPENING, DEFAULT_AUTO_DAMPENING)
+            ): BooleanSelector(),
+            vol.Required(
+                CONF_DAMPENING_SHADOW, default=current.get(CONF_DAMPENING_SHADOW, DEFAULT_DAMPENING_SHADOW)
             ): BooleanSelector(),
             vol.Required(
                 CONF_DAMPENING_GATE, default=current.get(CONF_DAMPENING_GATE, DEFAULT_DAMPENING_GATE)
