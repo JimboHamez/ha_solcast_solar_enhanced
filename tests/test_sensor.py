@@ -501,6 +501,7 @@ _USER_DOCS = (
     "docs/troubleshooting.md",
     "docs/tools.md",
     "docs/quality-scale.md",
+    "docs/sharing-data.md",
     "docs/release-history.md",
 )
 

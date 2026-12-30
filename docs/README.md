@@ -10,6 +10,7 @@
 | [Entities and actions](entities-and-actions.md) | Every sensor and per-array sensor, the actions, and when a sensor reads *unavailable* or *unknown* |
 | [Examples](examples.md) | Automations and checks: run a heavy load when the forecast is trusted, re-tune after a change, see the dampening in effect, debug logging |
 | [Troubleshooting and known limitations](troubleshooting.md) | The diagnostics download, common problems, the base integration's granular dampening setting, and what this integration can't do |
+| [Sharing data in an issue](sharing-data.md) | What to send with a problem report, how to anonymise it, and an issue template |
 | [Standalone tools](tools.md) | Tuning outside Home Assistant, backfilling irradiance, and going back to an older version |
 | [Release history](release-history.md) | What each earlier release brought |
 | [Home Assistant quality scale](quality-scale.md) | How the integration measures up against Home Assistant's quality checklist |

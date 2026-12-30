@@ -153,6 +153,7 @@ sentence on what it covers. Its sections are `##`, their subsections `###`.
 | `docs/entities-and-actions.md` | Entities and actions | `## Sensors`, `### Per-site sensors (multi-site only)`, `## Services`, `## Where entities read *unavailable* vs *unknown*` |
 | `docs/examples.md` | Examples | One `##` per example (automations, checks, debug logging) |
 | `docs/troubleshooting.md` | Troubleshooting and known limitations | `## Troubleshooting`, the base integration's granular dampening setting, `## Known limitations` |
+| `docs/sharing-data.md` | Sharing data in an issue | What each file reveals, `## Clean the files`, `## Get the files`, what to send for curtailment, `## Issue template` |
 | `docs/tools.md` | Standalone tools | The tools in `tools/`, `## Going back to an older version`, `## Backfill irradiance` |
 | `docs/release-history.md` | Release history | One collapsed `What landed in vX.Y.Z` block per earlier release, newest first |
 | `docs/quality-scale.md` | Home Assistant quality scale | The self-assessment against Home Assistant's quality checklist |
