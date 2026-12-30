@@ -230,7 +230,7 @@ Solcast PV Forecast has a dampening model of its own, its **automatic dampening*
 When this integration finds it on, it skips its push and raises a **repair issue** that says so, instead of failing quietly. Pick one:
 
 - **To use this integration's dampening,** turn automatic dampening off in Solcast PV Forecast's options. That empties its dampening table, so this integration sends its factors at its next half-hourly update rather than waiting for the six-hourly run, and the repair issue clears.
-- **To keep Solcast PV Forecast's,** turn **Auto dampening** off in this integration's [Step 5](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/configuration.md#step-5--pv-tuning--dampening). The repair issue clears, and history, tuning and the sensors carry on as before.
+- **To keep Solcast PV Forecast's,** turn **Auto dampening** off in this integration's [Step 5](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/configuration.md#step-5--pv-tuning--dampening). The repair issue clears, and history and tuning carry on as before. The dampening calculation stops along with the push, so the dampening and shading-factor sensors have nothing new to show.
 
 Which Solcast PV Forecast versions this integration is checked against is listed under [Compatibility](#compatibility).
 
@@ -248,6 +248,7 @@ This README covers getting started. The guides in [`docs/`](https://github.com/J
 | [Entities and actions](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/entities-and-actions.md) | Every sensor and per-array sensor, the actions, and when a sensor reads *unavailable* or *unknown* |
 | [Examples](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/examples.md) | Automations and checks: run a heavy load when the forecast is trusted, re-tune after a change, see the dampening in effect, debug logging |
 | [Troubleshooting and known limitations](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/troubleshooting.md) | The diagnostics download, common problems, the base integration's granular dampening setting, and what this integration can't do |
+| [Sharing data in an issue](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/sharing-data.md) | What to send with a problem report, how to anonymise it, and an issue template |
 | [Standalone tools](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/tools.md) | Tuning outside Home Assistant, backfilling irradiance, and going back to an older version |
 | [Release history](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/release-history.md) | What each earlier release brought |
 | [Home Assistant quality scale](https://github.com/JimboHamez/ha_solcast_solar_enhanced/blob/main/docs/quality-scale.md) | How the integration measures up against Home Assistant's quality checklist |

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   into guides under `docs/`: the configuration reference, entities and actions, examples, troubleshooting and
   known limitations, standalone tools, the release history and the quality scale. The README's new
   **Documentation** section lists them, and links to the sections that moved still land there.
+- **A guide to sharing data in an issue** (`docs/sharing-data.md`): what to send, what each file reveals, how to
+  anonymise it, a database extract without your location, and an issue template. The troubleshooting guide called
+  the diagnostics download safe to attach as it is and the database's location "approximate"; both are corrected.
+- **The README and the repair notice now say that turning Auto dampening off stops the dampening calculation
+  too**, not only the push, so the sensors that depend on it stop updating. The notice is corrected in every language.
 
 ## [1.16.0] - 2026-12-11
 
