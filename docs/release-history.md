@@ -5,6 +5,27 @@
 What each earlier release brought, newest first. The current release is described under [What's new](../README.md#whats-new) in the README, and the [CHANGELOG](../CHANGELOG.md) has the full detail of every release.
 
 <details>
+<summary><b>What landed in v1.16.0</b></summary>
+
+**Stable: weather that can't go stale, inputs suggested on first setup, the export limit set here honoured again, and more record-only groundwork for telling an inverter holding back apart from shading.** Tuning and dampening work as before; the one difference is that half-hours stored without irradiance during an Open-Meteo outage get it back, so they can count again. The code is v1.16.0b3 unchanged, so if you've been running the beta there's nothing new. Thanks to @guiguan for two voltage-model bugs found on a three-string inverter.
+
+- **Weather that can't go stale.** Without an OpenWeatherMap key, a failed Open-Meteo request used to leave the last reading in place for every half-hour of the outage. It now reads as unknown, the next request that succeeds fills in any daylight half-hour of the last 48 hours stored without irradiance, and a timeout is retried once.
+- **The grid export limit on [Step 5](configuration.md#step-5--pv-tuning--dampening) is no longer ignored after a fresh Solcast PV Forecast install.** Solcast PV Forecast stores a site export limit of 0 until you set one there, and that 0 used to win, so tuning and dampening could no longer tell an export cap from shading. A 0 there now counts as not set. A limit above 0 there still takes precedence.
+- **A repair issue when Solcast PV Forecast's automatic dampening blocks ours.** While it's on, Solcast PV Forecast refuses dampening from any other integration. The repair issue explains how to choose, and once you turn it off there this integration sends its factors at its next half-hourly update. The README also [lists the Solcast PV Forecast versions this integration is checked against](../README.md#compatibility).
+- **Inputs suggested on first setup.** The Energy dashboard's solar and grid sensors, and a Fronius inverter's MPPT sensors, pre-fill [Step 1](configuration.md#step-1--site--system) when you add the integration. Tariff and daily meters are traced back to the sensor they meter, or left empty. Options and Reconfigure never pre-fill.
+- **Export-hold step counts (record-only).** Two optional inputs on Step 1, grid power and generation power, let each half-hour count generation steps and how many the grid absorbed, which is how an inverter following the house under an export limit looks, plus cuts, where generation fell and the grid made up the difference. Nothing reads them yet.
+- **Fixed for three or more trackers and for unequal strings** ([issue #109](https://github.com/JimboHamez/ha_solcast_solar_enhanced/issues/109)). The voltage model now judges every tracker, per inverter, and trains when the strings have different lengths. It used to stop at two trackers and never train on unequal strings.
+- **Less work on Home Assistant's event loop.** Each half-hour's sample processing now runs in the background.
+- **No deprecation warning about this integration's device on Home Assistant 2026.12.** The main device is now registered the way 2026.12 expects; the old way stops working in 2027.12. Your devices, entities and history are unchanged.
+- **Docs:** [reading the history store yourself](configuration.md#step-2--storage), and why off-MPP minutes show at dawn and dusk ([known limitations](troubleshooting.md#known-limitations)).
+
+**Upgrading from 1.15.0?** Drop-in on Home Assistant 2026.8.0 or later; no Solcast base update is needed. Your settings, history and entities carry over. The new columns are added at start-up without a migration, and going back to 1.15.0 leaves them in place, unread. From any 1.16.0 beta nothing in the database changes.
+
+[CHANGELOG](../CHANGELOG.md#1160---2026-12-11) · [release notes](https://github.com/JimboHamez/ha_solcast_solar_enhanced/releases/tag/v1.16.0)
+
+</details>
+
+<details>
 <summary><b>What landed in v1.16.0b3</b></summary>
 
 **Beta: no more `DeviceInfo` deprecation warning on Home Assistant 2026.12.** One fix on top of v1.16.0b2, which is otherwise unchanged.
