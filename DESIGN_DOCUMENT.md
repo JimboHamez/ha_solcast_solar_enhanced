@@ -764,7 +764,13 @@ The original design required HA Statistics `mean_linear` sensors, which introduc
   avg_kW = (counter_now − counter_prev) / ((epoch_now − epoch_prev) / 3600)
   ```
 
-  Dividing by real elapsed time (not a hard-coded 1800 s) is robust to polling drift. Returns `0.0` (excluded by the `pv_actual > 0` filters) on the first read after restart (no baseline), a negative delta (reset/rollover), or an elapsed time outside `[0.5×, 2×]` the interval. Baselines `{value, epoch}` persist across restarts via HA `Store`.
+  Dividing by real elapsed time (not a hard-coded 1800 s) is robust to polling drift. Returns `0.0` (excluded by the `pv_actual > 0` filters) on the first read with no baseline, a change of entity, a negative delta (reset/rollover), or an elapsed time outside `[0.5×, 2×]` the interval. Baselines `{value, epoch, entity}` persist across restarts via HA `Store`.
+
+  Baselines are keyed by role (`pv_actual`, `group0:ac`, …), so `entity` is what stops a swapped counter booking the difference between two lifetime totals as one slot's output. A baseline without it predates the field and is taken to belong to the current entity.
+
+  A baseline taken inside the current half-hour is **held** until the slot ends, so a mid-slot restart or manual refresh does not shorten the boundary reading. One from an earlier slot is replaced, or the next reading would average over the outage.
+
+**Unfinished slots are not written.** A refresh in the second half of a slot snaps forward to a `period_end` still in the future. `INSERT OR IGNORE` keeps the first row, so `_do_update` skips the insert (and the confidence buffers) until the slot is complete. Live sensors still update.
 
 This keeps `pv_actual` in the same unit as `pv_estimate`, so the tuning/dampening maths is unchanged.
 

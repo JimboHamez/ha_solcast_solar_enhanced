@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A restart no longer spoils the half-hour it lands in.** Restarting or reloading in the second half of a slot
+  stored that slot early, from an incomplete reading, and the complete one was then ignored. The slot is now left
+  for its own update. A restart anywhere in a slot also no longer cuts short the energy-counter reading that
+  covers it. Slots already stored are not changed.
+- **Pointing an input at a different energy counter no longer books the difference between the two totals as one
+  slot's output.** The stored starting point now remembers which entity it came from, and starts again when that
+  changes. This covers generation, export, per-array, DC and battery-charge counters. The slot in which you swap
+  may be stored as 0 or cover only the time since the swap.
+
 ### Changed
 
 - **The README is a quarter of its old length.** It now covers getting started: what the integration does,
